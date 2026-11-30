@@ -450,6 +450,7 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
     <a href="#plan">Plan</a>
     <a href="#day-1">Day 1</a>
     <a href="#day-2">Day 2</a>
+    <a href="#bringup">Bring-up</a>
     <a href="#later">Days 3–4</a>
     <a href="#failures">Failures</a>
     <a href="#glossary">Glossary</a>
@@ -471,14 +472,14 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
   <div class="sec-head">
     <div class="sec-num">The plan</div>
     <h2>ACT first, then everything gets measured against it</h2>
-    <p>The thick line is your chain: ACT → VLA → voice → ELEGNT. Nothing past the ACT stop starts until ACT has a success rate out of 20 trials on the real arm. Click a stop.</p>
+    <p>Day 1, Day 2, bring-up, demos, then ACT on the real arm by 20 Dec. Nothing past the ACT stop starts until ACT has a success rate out of 20 trials. The thick line after it is your chain: VLA → voice → ELEGNT. Click a stop.</p>
   </div>
   <div class="figure">
     <div class="route-scroll"><svg class="route-svg" id="route-svg" viewBox="0 0 960 345" role="group" aria-label="Route map of the study plan"></svg></div>
     <div class="detail" id="route-detail" aria-live="polite"></div>
   </div>
   <p class="note">Same plan as <code>robotics/STUDY_PLAN.md</code> and the Notion page.</p>
-  <div class="try"><b>Two routes</b>Days 1–2 take about 10 hours over five evenings. The items tagged <span class="tag">short</span> take about 5 hours over two, and skip the tutorial's classical robotics and dataset sections, the register map, your 1-D toy and the LeRobot docs.</div>
+  <div class="try"><b>Second pass</b>Redoing Days 1–2: try each chapter's questions before rereading it, open the answer, and reread only where yours falls short. Recall sticks better than a straight reread, and it's quicker. The items tagged <span class="tag">short</span> are the 5-hour route. <button type="button" id="clear-ticks" style="margin-left:4px;padding:2px 10px">Clear Day 1–2 ticks</button></div>
 </section>
 
 <!-- DAY 1 -->
@@ -950,6 +951,21 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
     </div>
   </div>
 
+</section>
+
+<!-- BRING-UP -->
+<section id="bringup">
+  <div class="sec-head">
+    <div class="sec-num">After Day 2 · ACT by 20 Dec</div>
+    <h2>Bring-up, demos, ACT</h2>
+    <p>The steps between reading and the first measured policy. Commands are in <code>robotics/BRINGUP.md</code> and <code>so101/COMMANDS.md</code>; this is the outline. Working back from 20 Dec: Days 1–2 by about 7 Dec, bring-up by 10 Dec and demos by 14 Dec leaves six days to train and run the trials.</p>
+  </div>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="c-b-1" aria-label="Done: bring-up"><div class="item-body"><span class="item-title">Bring-up</span><div class="item-meta"><span class="kind">Bench</span><span>about two evenings</span></div><p>Both cameras placed and the scene camera heat-tested, follower calibration checked after the flap, the repo scripts run on live motors, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Pass: no serial errors, <code>Status</code> 0 throughout, nothing above about 50 °C. From the calibration check on, lerobot, LeLab and calibration stay frozen until the trials are done.</p></div></li>
+    <li class="item"><input type="checkbox" id="c-b-2" aria-label="Done: 10 demos"><div class="item-body"><span class="item-title">10 demos, all the way through</span><div class="item-meta"><span class="kind">Smoke test</span><span>one evening</span></div><p>Record, train briefly, deploy. The success rate doesn't matter yet: this finds pipeline problems while they're cheap.</p></div></li>
+    <li class="item"><input type="checkbox" id="c-b-3" aria-label="Done: 50 demos"><div class="item-body"><span class="item-title">50 demos</span><div class="item-meta"><span class="kind">Data</span><span>two evenings</span></div><p>One task, pick-and-place into a bin by default, with the scene unchanged from recording to evaluation. Your three recording rules from Day 2 apply here.</p></div></li>
+    <li class="item"><input type="checkbox" id="c-b-4" aria-label="Done: ACT and 20 trials"><div class="item-body"><span class="item-title">ACT and 20 trials</span><div class="item-meta"><span class="kind">Baseline</span><span>by 20 Dec</span></div><p>LeRobot's default 100k steps is about 26 hours on the M1, so rent a GPU or cut the steps. Deploy with <code>n_action_steps=100</code>, log every trial with its failure cause, and film it. Days 3–4 start after this.</p></div></li>
+  </ul>
 </section>
 
 <!-- LATER -->

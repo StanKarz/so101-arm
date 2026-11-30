@@ -77,7 +77,24 @@
   });
   meter();
 
-  const spyMap = { plan: "plan", "day-1": "day-1", "day-2": "day-2", later: "later", failures: "failures", glossary: "glossary" };
+  const clearBtn = $("clear-ticks");
+  if (clearBtn) {
+    let armed = 0;
+    clearBtn.addEventListener("click", () => {
+      if (!armed) {
+        clearBtn.textContent = "Click again to clear";
+        armed = setTimeout(() => { armed = 0; clearBtn.textContent = "Clear Day 1–2 ticks"; }, 4000);
+        return;
+      }
+      clearTimeout(armed); armed = 0;
+      tracked.forEach((el) => { const b = trackedBox(el); b.checked = false; delete done[b.id]; el.classList.remove("done"); });
+      save(); meter();
+      clearBtn.textContent = "Cleared";
+      setTimeout(() => { clearBtn.textContent = "Clear Day 1–2 ticks"; }, 1600);
+    });
+  }
+
+  const spyMap = { plan: "plan", "day-1": "day-1", "day-2": "day-2", bringup: "bringup", later: "later", failures: "failures", glossary: "glossary" };
   const navLinks = Array.from(document.querySelectorAll(".topbar nav a"));
   if ("IntersectionObserver" in window) {
     const spy = new IntersectionObserver((es) => {
@@ -223,17 +240,18 @@
     if (!svg) return;
     const S = [
       { id: "teleop", x: 50, y: 110, name: "Teleop", sub: "29 Oct", state: "done", when: "Done, 29 Oct", title: "Both arms built, first teleop clean", what: "Calibrated, 80 s of teleop, Status 0 on every motor afterwards, follower 32–38 °C. Wrist camera and Insta360 both open in the modes you'll record.", out: "21 snags logged, which is the raw material for the first post." },
-      { id: "days12", x: 150, y: 110, name: "Days 1–2", sub: "now", state: "now", when: "Now · five evenings, or two on the short route", title: "This page", what: "Catch up on the bench week, classical robotics and ACT. Both days come before recording, so the demos are collected with ACT's inputs and action chunks in mind.", out: "Answers in your own words, and your 1-D compounding error toy.", href: "#day-1" },
-      { id: "rig", x: 250, y: 110, name: "Bring-up", sub: "now", state: "now", when: "Now, a break from reading", title: "Bring-up", what: "Both cameras placed and tested, follower calibration checked after the flap, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Steps in robotics/BRINGUP.md.", out: "A rig you trust to record 50 demos." },
-      { id: "d10", x: 340, y: 110, name: "10 demos", sub: "smoke test", state: "next", when: "After bring-up and Day 2", title: "10 demos, all the way through", what: "Record 10 episodes and push them through training and deployment. The result doesn't matter yet: this catches rig and pipeline problems while they're cheap.", out: "A policy, however bad, moving the real arm." },
-      { id: "d50", x: 430, y: 110, name: "50 demos", sub: "", state: "next", when: "Before 20 Dec", title: "50 demos, scene frozen", what: "One task. Pick-and-place into a bin is the default, and a gravity-fed dispenser (Bercik) makes demos and evaluations repeatable. The scene stays unchanged from recording through evaluation.", out: "A dataset on the Hub." },
+      { id: "day1", x: 125, y: 110, name: "Day 1", sub: "now", state: "now", when: "Now · about 5 h · by about 3 Dec", title: "The arm you built, second pass", what: "The seven chapters, the register map, tutorial §1 and §2, a week after the bench. Try each chapter's questions before rereading it.", out: "Answers that match the hidden ones without peeking.", href: "#day-1" },
+      { id: "day2", x: 200, y: 110, name: "Day 2", sub: "", state: "next", when: "About 5 h · by about 7 Dec", title: "ACT, before any recording", what: "VAE background, the ACT paper, the explorer, tutorial §4.2, the LeRobot docs and your 1-D compounding-error toy. It comes before bring-up and demos because your recording rules come from it.", out: "Three rules for recording the 50 demos.", href: "#day-2" },
+      { id: "bringup", x: 280, y: 110, name: "Bring-up", sub: "", state: "next", when: "After Day 2 · two evenings · by about 10 Dec", title: "Bring-up", what: "Both cameras placed and tested, follower calibration checked after the flap, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Steps in robotics/BRINGUP.md.", out: "A rig you trust to record 50 demos.", href: "#bringup" },
+      { id: "d10", x: 360, y: 110, name: "10 demos", sub: "smoke test", state: "next", when: "After bring-up · one evening", title: "10 demos, all the way through", what: "Record 10 episodes and push them through training and deployment. The result doesn't matter yet: this catches rig and pipeline problems while they're cheap.", out: "A policy, however bad, moving the real arm.", href: "#bringup" },
+      { id: "d50", x: 445, y: 110, name: "50 demos", sub: "", state: "next", when: "By about 14 Dec · two evenings", title: "50 demos, scene frozen", what: "One task. Pick-and-place into a bin is the default, and a gravity-fed dispenser (Bercik) makes demos and evaluations repeatable. The scene stays unchanged from recording through evaluation.", out: "A dataset on the Hub.", href: "#bringup" },
       { id: "act", x: 540, y: 110, name: "ACT", sub: "20 Dec", r: 12, state: "next", when: "By 20 Dec 2026", title: "LeRobot's ACT on the real arm", what: "Train, deploy, 20 trials, log every failure and its cause, film it. Measured on your Mac: 0.92 s per training step at batch 8, so LeRobot's default 100k steps is about 26 hours before data loading. Rented GPU or fewer steps gets decided here.", out: "A success rate out of 20. Everything to the right is compared against it and waits for it." },
       { id: "myact", x: 670, y: 40, name: "Your own ACT", sub: "22 Jan", side: true, state: "next", when: "By 22 Jan 2027", title: "Minimal ACT, written by hand", what: "CVAE and z, transformer decoder and chunks, temporal ensembling. Same demos, same 20 trials. Read LeRobot's implementation only after yours runs, and note what differs. Writing it yourself is how the method sticks.", out: "A comparison against LeRobot's number." },
       { id: "vla", x: 670, y: 110, name: "SmolVLA", sub: "31 Jan", state: "next", when: "By 31 Jan 2027", title: "Fine-tune a VLA", what: "Inference first, to see where it fails. Then fine-tune on the same demos. Same 20 trials against both ACTs, then unseen objects and positions.", out: "\"From Scratch vs Fine-Tuned\" post." },
       { id: "voice", x: 780, y: 110, name: "Voice", sub: "one evening", state: "next", when: "One evening, after SmolVLA", title: "Voice control", what: "Local speech-to-text feeding SmolVLA's instruction string. A good demo with little to learn, so it stays capped at one evening.", out: "A short clip." },
       { id: "elegnt", x: 890, y: 110, name: "ELEGNT", sub: "reliable pick", state: "next", when: "Once a pick is reliable over 20 trials", title: "Expressive motion", what: "Two-evening version: glance and pause before the pick, lift on success, slump on failure, hand-keyed. ELEGNT's F(τ) + γE(τ) never computes E either, so that's a fair start. Then a paired video study with 15–20 friends.", out: "A measured answer to whether the motion changes how people read the robot." },
       { id: "days34", x: 670, y: 185, name: "Days 3–4", sub: "", side: true, state: "next", when: "After the first ACT run", title: "Diffusion Policy, VLAs, π0.5", what: "About 7 hours. These land better once your training curves and failures are real.", out: "Your four-papers post, about the arc rather than four summaries.", href: "#later" },
-      { id: "twin", x: 670, y: 250, name: "MuJoCo twin", sub: "", side: "below", state: "next", when: "After the ACT video · two evenings", title: "Digital twin", what: "A MuJoCo copy of the real follower that runs on the Mac. Then numerical IK to a moving target on the same model, with your own solver.", out: "Twin mirroring the real arm." },
+      { id: "twin", x: 670, y: 250, name: "Twin + IK", sub: "", side: "below", state: "next", when: "After the ACT video · two evenings, then a weekend", title: "Digital twin and your own IK", what: "A MuJoCo copy of the follower that mirrors the real arm, then a Jacobian IK solver you write, stepping the hand towards a target. The demo: steer it with your hand through the webcam (MediaPipe), like the IK reel, with max_relative_target on the real arm. LeRobot's RobotKinematics (placo) is the reference to check your solver against.", out: "Your own IK driving the arm you built, on video." },
       { id: "simdata", x: 790, y: 250, name: "Sim data", sub: "", side: "below", state: "next", when: "After the twin", title: "Sim data as a measured experiment", what: "Isaac Lab and LeIsaac on a rented GPU, real + sim against real alone, same 20 trials. LeRobot's EnvHub guide pins 0.4.1 and your repo is on 0.7.0, so check that first.", out: "Whether sim data helped, as a number." },
       { id: "robo", x: 250, y: 315, name: "RoboScholar v0.1", sub: "20 Nov", low: true, state: "track", when: "Alongside · by 20 Nov 2026", title: "RoboScholar v0.1", what: "A RAG assistant over robotics papers, with an eval harness. It runs alongside all of the above and competes with this page for the same evenings.", out: "A shipped v0.1." },
       { id: "llm", x: 430, y: 315, name: "LLM post", sub: "11 Dec", low: true, state: "track", when: "Alongside · by 11 Dec 2026", title: "LLM blog post", what: "A blog post on LLMs, due nine days before the ACT deadline.", out: "A published post." },
@@ -275,7 +293,7 @@
     const pick = (e) => { const g = e.target.closest(".stop"); if (g) select(g.dataset.id); };
     svg.addEventListener("click", pick);
     svg.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
-    select("days12");
+    select("day1");
   })();
 
   /* ---------- gear ratio ---------- */

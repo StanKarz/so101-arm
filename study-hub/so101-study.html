@@ -421,25 +421,27 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
 #glossary.quiz .entry dt:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .gloss-tools button { font-size: 13px; }
 
-/* register map */
-.regmap { display: flex; flex-direction: column; gap: 10px; }
-#regmap .sec-head h3 { margin: 0; font-family: var(--f-display); font-stretch: 90%; font-weight: 700; font-size: 20px; }
-#regmap .sec-head p { margin: 2px 0 0; }
-.rm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 6px; }
-.rm-cell { text-align: left; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--rule); background: var(--paper); font-size: 13px; line-height: 1.25; }
-.rm-cell .a { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
-.rm-cell .nm { font-family: var(--f-mono); font-size: 12px; overflow-wrap: break-word; }
-.rm-cell[aria-pressed="true"] { outline: 2px solid var(--signal); outline-offset: 1px; }
-.rm-cell.E { background: var(--mat-soft); border-color: var(--mat); }
-.rm-cell.R { background: var(--surface); border-color: var(--ink); border-style: dashed; }
-.rm-cell.wrong .a::after { content: " · missed"; color: var(--signal); }
-.rm-cell.dim { opacity: 0.3; }
-.rm-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
-
 .chapter section h2 { font-size: clamp(20px, 3vw, 24px); }
 .chapter section .sec-num { display: none; }
 .readout b[style] { font-weight: 500; }
 
+/* collapsible sections */
+[data-folded] { display: none !important; }
+.fold { font-family: var(--f-mono); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 2px 10px; color: var(--muted); }
+.fold:hover, .fold:focus-visible { color: var(--mat); }
+.day-head .fold { margin-left: auto; align-self: center; }
+.sec-num.with-fold { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+section.folded .day { gap: 0; }
+/* course units */
+.units { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.unit { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); color: var(--ink); text-decoration: none; min-width: 0; }
+.unit:hover, .unit:focus-visible { border-color: var(--mat); outline: none; }
+.u-num { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mark); }
+.u-title { font-family: var(--f-display); font-stretch: 90%; font-weight: 700; font-size: 20px; line-height: 1.15; }
+.u-meta, .u-prog { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.u-when { font-size: 14px; }
+.u-bar { height: 5px; background: var(--rule); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.u-bar span { display: block; height: 100%; width: 0; background: var(--mat); }
 </style>
 <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
@@ -449,8 +451,9 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
   <nav aria-label="Contents">
     <a href="#plan">Plan</a>
     <a href="#day-1">Day 1</a>
-    <a href="#day-2">Day 2</a>
     <a href="#bringup">Bring-up</a>
+    <a href="#day-2">Day 2</a>
+    <a href="#course">Course</a>
     <a href="#later">Days 3–4</a>
     <a href="#failures">Failures</a>
     <a href="#glossary">Glossary</a>
@@ -464,7 +467,7 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
 <header>
   <div class="eyebrow">Study hub · SO-ARM101 Pro · LeRobot 0.7.0 · your rig, your numbers</div>
   <h1>SO-101 Study Hub</h1>
-  <p class="lede">The bench work in build order with the theory behind it, then ACT. The simulations run on the official CAD model and your calibration files. Every question and glossary entry hides its answer until you open it.</p>
+  <p class="lede">Bench work, theory and sims on your own rig, then ACT. Answers stay hidden until you open them.</p>
 </header>
 
 <!-- PLAN -->
@@ -472,14 +475,14 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
   <div class="sec-head">
     <div class="sec-num">The plan</div>
     <h2>ACT first, then everything gets measured against it</h2>
-    <p>Day 1, Day 2, bring-up, demos, then ACT on the real arm by 20 Dec. Nothing past the ACT stop starts until ACT has a success rate out of 20 trials. The thick line after it is your chain: VLA → voice → ELEGNT. Click a stop.</p>
+    <p>Day 1 is done. Bring-up now with Day 2 alongside, then demos and ACT on the real arm by 20 Dec. Nothing past ACT starts until it has a success rate out of 20 trials. Click a stop.</p>
   </div>
   <div class="figure">
     <div class="route-scroll"><svg class="route-svg" id="route-svg" viewBox="0 0 960 345" role="group" aria-label="Route map of the study plan"></svg></div>
     <div class="detail" id="route-detail" aria-live="polite"></div>
   </div>
   <p class="note">Same plan as <code>robotics/STUDY_PLAN.md</code> and the Notion page.</p>
-  <div class="try"><b>Second pass</b>Redoing Days 1–2: try each chapter's questions before rereading it, open the answer, and reread only where yours falls short. Recall sticks better than a straight reread, and it's quicker. The items tagged <span class="tag">short</span> are the 5-hour route. <button type="button" id="clear-ticks" style="margin-left:4px;padding:2px 10px">Clear Day 1–2 ticks</button></div>
+  <div class="try"><b>Second pass</b>Answer a day's questions before rereading it, and reread only where your answer falls short. Items tagged <span class="tag">short</span> are the 5-hour route. <button type="button" id="clear-ticks" style="margin-left:4px;padding:2px 10px">Clear Day 1–2 ticks</button></div>
 </section>
 
 <!-- DAY 1 -->
@@ -490,7 +493,7 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
     <h2 style="font-size:clamp(28px,4.6vw,40px)">The arm you built</h2>
     <span class="day-time"></span>
   </div>
-  <p class="day-why">Seven chapters in the order you hit the problems. Each one joins what you did at the bench, what you got wrong, the theory behind it and something to play with. Ticks stay in this browser.</p>
+  <p class="day-why">Five chapters in the order you hit the problems, each with the bench story, the theory and a sim. Ticks stay in this browser.</p>
 
   <div class="evening">Evening 1 · chapters 1–4</div>
 
@@ -753,7 +756,7 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
     <p class="try"><b>Try</b>Before moving the slider, work out from the table how far off-centre you can hold the elbow before the sweep wraps. Then check it.</p>
   </article>
 
-  <div class="evening">Evening 2 · chapters 5–7, the notes, tutorial §1</div>
+  <div class="evening">Evening 2 · chapter 5, tutorial §1</div>
 
   <!-- CH 5 -->
   <article class="chapter" id="ch-teleop" data-min="20">
@@ -785,89 +788,15 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
     <p class="note">One joint, the elbow, with the forearm's 317 g from the URDF. It's a toy: Feetech doesn't publish how registers map to torque, so \(K_p = 0.6P\) N·m/rad and \(K_d = 0.01D\) are my guesses, picked to give a few degrees of sag, and the 270°/s speed limit is an assumption. Trust the shape of the behaviour. For the real number, hold the forearm level in teleop and read <code>Goal_Position − Present_Position</code>.</p>
   </article>
 
-  <!-- CH 6 -->
-  <article class="chapter" id="ch-cam" data-min="20">
-    <div class="ch-head"><input type="checkbox" id="c-ch-6" aria-label="Done: chapter 6"><span class="ch-num">6</span><h3>What the cameras will see</h3><span class="ch-min">20 min</span><span class="tag">short</span></div>
-    <div class="fails">Failures <a href="#f-19">19</a><a href="#f-20">20</a></div>
-    <div class="prose">
-      <p>Both cameras are plain UVC devices, so there's no driver and OpenCV opens them by index. On macOS that index is the position after sorting every camera's uniqueID as text, which is why an iPhone drifting into range renumbered everything and the "wrist" photo came out as your face. <code>camera_index.py --export</code> looks them up by name. The wrist camera delivers 640×480 at 30.3 fps and the Insta360 640×360 at 29.9 fps, and those exact modes are what <code>check_camera.py</code> tests.</p>
-      <p>The ET-S231's 120° is the diagonal. For a 4:3 sensor under a pinhole model, the vertical field of view follows from \(\tan(\theta_v/2) = \tan(\theta_d/2) \cdot \tfrac{3}{5}\), which gives about 92°. A real wide lens bends the edges, so treat it as a first guess.</p>
-      <p>A camera view is also a token budget. ACT's ResNet18 reduces every 32 × 32 pixel patch to one token, so a 25 mm block that covers 30 pixels is about one token out of 240. That's the question this sim is for: from the positions you plan to use, how much of the policy's input is the thing you want picked up?</p>
-    </div>
-    <div class="figure" id="camsim">
-      <div class="stage" id="cam-stage">
-        <canvas id="cam-cv" aria-label="Overview of the bench with the arm, plus the wrist and scene camera views. Drag to orbit the overview."></canvas>
-        <canvas class="overlay" id="cam-ov" aria-hidden="true"></canvas>
-      </div>
-      <div class="controls tight">
-        <span class="lbl">Pose</span><span id="cam-poses" style="display:inline-flex;flex-wrap:wrap;gap:6px"></span>
-        <button type="button" id="cam-under">Put block under the jaws</button>
-        <label for="cam-grid"><input type="checkbox" id="cam-grid" checked> ACT token grid</label>
-      </div>
-      <div class="grid-3">
-        <label for="cam-d"><span>Scene cam distance <b id="cam-d-v"></b></span><input type="range" id="cam-d" min="25" max="90" value="50"></label>
-        <label for="cam-h"><span>Scene cam height <b id="cam-h-v"></b></span><input type="range" id="cam-h" min="5" max="70" value="30"></label>
-        <label for="cam-lat"><span>Scene cam sideways <b id="cam-lat-v"></b></span><input type="range" id="cam-lat" min="-40" max="40" value="0"></label>
-        <label for="cam-fov"><span>Scene cam horizontal FOV <b id="cam-fov-v"></b></span><input type="range" id="cam-fov" min="50" max="130" value="90"></label>
-        <label for="cam-leader"><span>Leader sideways <b id="cam-leader-v"></b></span><input type="range" id="cam-leader" min="-70" max="70" value="45"></label>
-        <label for="cam-bx"><span>Block forward <b id="cam-bx-v"></b></span><input type="range" id="cam-bx" min="10" max="40" value="24"></label>
-      </div>
-      <div class="sliders" id="cam-sliders"></div>
-      <div class="readout" id="cam-readout"></div>
-    </div>
-    <p class="try"><b>Try</b>Start from your backlog's placement (50 cm out, 30 cm up). Is the leader in frame? Does the full reach fit? Move the scene camera until the block covers more than two tokens, then see what falls out of frame. Then press "Put block under the jaws" and compare the block's tokens in each view.</p>
-    <p class="note">The Insta360's webcam-mode FOV is a guess until you measure it from a test frame. The wrist view comes from the URDF's camera link and is rolled so the jaws enter from the right, as in your test frame. Pose sliders here and on the 3D arm are linked.</p>
-  </article>
-
-  <!-- CH 7 -->
-  <article class="chapter" id="ch-print" data-min="10">
-    <div class="ch-head"><input type="checkbox" id="c-ch-7" aria-label="Done: chapter 7"><span class="ch-num">7</span><h3>Printed parts are approximate</h3><span class="ch-min">10 min</span><span class="tag">short</span></div>
-    <div class="fails">Failures <a href="#f-13">13</a><a href="#f-16">16</a><a href="#f-21">21</a></div>
-    <div class="prose">
-      <p>FDM PLA comes out slightly off the CAD, and the wrist-cam mount is a third-party part whose README says it "still requires adaption to the new camera". Three fits needed hand work on one bracket: the hole pitch (27.0 mm against about 28 mm), the connector notch, and the flap in its slot. Slicing the STL with trimesh and fitting Hough circles to photos gave you the 27.0 against 28 measurement, which is a useful trick: CAD files can answer "why doesn't this fit" before you cut anything.</p>
-      <p>Two rules came out of it. Check the holes line up before removing any plastic. Take material off the cheap part (the mount), never the structural one (the housing).</p>
-      <p>Screw length comes down to a stack you can measure. Push an M3×10 through with no nut, and depth-rod the tip past the inner wall to get protrusion \(p\). The nut's seat depth is then \(T = 10 - p\), and the screw has to land in \([T - 0.9,\ T]\): long enough to catch the nut, short enough not to foul the motor. The README's order is what makes this work. Nuts flush in the recesses, motor 6 back in so it backs the nuts, M3×8 last from outside. With the motor out, the screw just pushes the nut away, which is why 8 mm looked too short on 31 Oct. Done in that order, the flap bolted on 14 Nov.</p>
-    </div>
-    <p class="try"><b>Try</b>Open the 3D arm's <a href="#joints">Wrist view</a> and find the mount's flap and motor 6 behind it. Then look at wrist_roll: the camera rides on the far side of that joint, so the wrist view rolls with the gripper while the scene view doesn't.</p>
-  </article>
-
   <!-- READING -->
   <ul class="items">
-    <li class="item" data-min="30"><input type="checkbox" id="c-d1-7" aria-label="Done: notes"><div class="item-body"><span class="item-title">Your own notes</span><div class="item-meta"><span class="kind">Markdown</span><span>30 min</span></div><p><code>robotics/STUDY_PLAN.md</code>, <code>robotics/BRINGUP.md</code>, <code>blog/posts/first-two-robots/notes.md</code>, then <code>robotics/IDEAS.md</code> for the backlog and the ELEGNT notes.</p></div></li>
     <li class="item" data-min="45"><input type="checkbox" id="c-d1-4" aria-label="Done: tutorial section 1"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#introduction" target="_blank" rel="noopener">Robot Learning: A Tutorial, §1 Introduction</a><div class="item-meta"><span class="kind">Tutorial</span><span>Capuano et al., Hugging Face, 2025</span><span>45 min</span></div><p>The spine of all four days, with LeRobot code throughout. §1.1 describes LeRobotDataset, the format your demos are saved in. One text, three editions: the <a href="https://arxiv.org/html/2510.12403" target="_blank" rel="noopener">arXiv HTML</a> has the section numbers, which the § links in the questions use; the web edition is what these reading links open; and <a href="https://huggingface.co/learn/robotics-course/unit0/1" target="_blank" rel="noopener">the Hugging Face course</a> covers §1–2 so far, with quizzes.</p></div></li>
   </ul>
 
   <div class="evening">Evening 3 · classical robotics</div>
   <ul class="items">
-    <li class="item" data-min="60"><input type="checkbox" id="c-d1-5" aria-label="Done: tutorial section 2"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#classical-robotics" target="_blank" rel="noopener">Tutorial §2 Classical Robotics</a><div class="item-meta"><span class="kind">Tutorial</span><span>60 min</span></div><p>A planar arm with forward and inverse kinematics and a feedback loop, then why that approach struggles once contact is involved. It leads straight into the IK you'll write on the MuJoCo twin. The same chapter is also <a href="https://huggingface.co/learn/robotics-course/unit2/1" target="_blank" rel="noopener">Unit 2 of Hugging Face's robotics course</a>, which is built from this tutorial.</p></div></li>
-    <li class="item" data-min="20"><input type="checkbox" id="c-d1-6" aria-label="Done: register map"><div class="item-body"><a class="item-title" href="#regmap">What the motor remembers: the register map</a><div class="item-meta"><span class="kind">On this page</span><span>20 min</span></div><p>Each STS3215 stores its settings and live readings in numbered registers. Some survive unplugging the brick and some don't. Guess which before you reveal them.</p></div></li>
+    <li class="item" data-min="60"><input type="checkbox" id="c-d1-5" aria-label="Done: tutorial section 2"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#classical-robotics" target="_blank" rel="noopener">Tutorial §2 Classical Robotics</a><div class="item-meta"><span class="kind">Tutorial</span><span>60 min</span></div><p>A planar arm with forward and inverse kinematics and a feedback loop, then why that approach struggles once contact is involved. It leads straight into the IK you'll write on the MuJoCo twin. The same chapter is also <a href="https://huggingface.co/learn/robotics-course/unit2/1" target="_blank" rel="noopener">Unit 2 of Hugging Face's robotics course</a>. <a href="course/unit-2.html">Course Unit 2</a> on this page works the Jacobian and pseudoinverse through with numbers.</p></div></li>
   </ul>
-  <div class="regmap" id="regmap">
-  <div class="sec-head"><h3>What the motor remembers</h3><p>The registers your scripts and LeRobot touched, in address order. Click one, then say where it lives.</p></div>
-  <div class="figure">
-    <div class="controls tight">
-      <div class="seg" id="rm-filter" role="group" aria-label="Show registers touched by">
-        <button type="button" data-f="all" aria-pressed="true">All</button>
-        <button type="button" data-f="setup" aria-pressed="false">Motor setup</button>
-        <button type="button" data-f="cal" aria-pressed="false">Calibration</button>
-        <button type="button" data-f="connect" aria-pressed="false">Every connect</button>
-        <button type="button" data-f="loop" aria-pressed="false">Teleop loop</button>
-      </div>
-      <button type="button" id="rm-reveal">Reveal all</button>
-      <button type="button" id="rm-hide">Hide again</button>
-    </div>
-    <div class="rm-grid" id="rm-grid" role="group" aria-label="STS3215 registers"></div>
-    <div class="controls tight" id="rm-guess">
-      <span class="lbl" id="rm-which">Pick a register</span>
-      <button type="button" data-g="E" disabled>EEPROM: survives power-off</button>
-      <button type="button" data-g="R" disabled>RAM: resets at power-off</button>
-    </div>
-    <div class="log" id="rm-log" aria-live="polite">Start with ID: you set it once on 25 Oct and it still answers.</div>
-    <div class="readout" id="rm-score"></div>
-  </div>
-    <details class="ans"><summary>What EEPROM is, and the rule</summary><p>EEPROM (electrically erasable programmable read-only memory) keeps its contents with the power off. It is slow to write and wears out after a limited number of writes, typically rated around 100,000. RAM is fast and never wears, but forgets everything when power goes. The servo's microcontroller copies its EEPROM settings into working memory at power-on. On the STS3215 everything below address 40 is EEPROM and Torque_Enable at 40 is the first RAM register, which is why a motor powers up limp. The <code>Lock</code> register guards EEPROM; LeRobot opens it whenever torque is off, so its writes to P, I, D and the gripper limits on every connect persist after it exits.</p></details>
-    <p class="note">From LeRobot 0.7.0 the table lives in the Rust driver, not in a Python file. Print the whole thing with <code>uv run python -c "import rustypot; [print(r.addr, r.size, r.name) for r in rustypot.Sts3215PyController.registers()]"</code>. The EEPROM/RAM split comes from Feetech's memory table; the driver doesn't record it.</p>
-  </div>
   <div class="qs">
     <div class="qs-head">Answer in your own words</div>
     <ul>
@@ -883,6 +812,21 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
 </div>
 </section>
 
+<!-- BRING-UP -->
+<section id="bringup">
+  <div class="sec-head">
+    <div class="sec-num">Now · ACT by 20 Dec</div>
+    <h2>Bring-up, demos, ACT</h2>
+    <p>Commands are in <code>robotics/BRINGUP.md</code>. Bring-up goes first because hardware faults need lead time, and Day 2's recording rules aren't needed until the demos. Targets: bring-up by 4 Dec, Day 2 by 6 Dec, 50 demos by 12 Dec, which leaves eight days to train and run the trials.</p>
+  </div>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="c-b-1" aria-label="Done: bring-up"><div class="item-body"><span class="item-title">Bring-up</span><div class="item-meta"><span class="kind">Bench</span><span>about two evenings</span></div><p>Both cameras placed and the scene camera heat-tested, follower calibration checked after the flap, the repo scripts run on live motors, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Pass: no serial errors, <code>Status</code> 0 throughout, nothing above about 50 °C. From the calibration check on, lerobot, LeLab and calibration stay frozen until the trials are done.</p></div></li>
+    <li class="item"><input type="checkbox" id="c-b-2" aria-label="Done: 10 demos"><div class="item-body"><span class="item-title">10 demos, all the way through</span><div class="item-meta"><span class="kind">Smoke test</span><span>one evening</span></div><p>Record, train briefly, deploy. The success rate doesn't matter yet: this finds pipeline problems while they're cheap.</p></div></li>
+    <li class="item"><input type="checkbox" id="c-b-3" aria-label="Done: 50 demos"><div class="item-body"><span class="item-title">50 demos</span><div class="item-meta"><span class="kind">Data</span><span>two evenings</span></div><p>One task, pick-and-place into a bin by default, with the scene unchanged from recording to evaluation. Your three recording rules from Day 2 apply here.</p></div></li>
+    <li class="item"><input type="checkbox" id="c-b-4" aria-label="Done: ACT and 20 trials"><div class="item-body"><span class="item-title">ACT and 20 trials</span><div class="item-meta"><span class="kind">Baseline</span><span>by 20 Dec</span></div><p>LeRobot's default 100k steps is about 26 hours on the M1, so rent a GPU or cut the steps. Deploy with <code>n_action_steps=100</code>, log every trial with its failure cause, and film it. Days 3–4 start after this.</p></div></li>
+  </ul>
+</section>
+
 <!-- DAY 2 -->
 <section id="day-2-wrap">
   <div class="day" id="day-2">
@@ -892,16 +836,16 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
       <span class="day-time"></span>
       <span class="pill first">Before recording</span>
     </div>
-    <p class="day-why">The paper before the tutorial's summary of it, then the explorer on your own tensor shapes, then the LeRobot commands, then a toy of your own that tests the paper's central claim.</p>
+    <p class="day-why">Background from Course Unit 4, the paper, the explorer on your own tensor shapes, the LeRobot commands, then a toy that tests the paper's main claim.</p>
     <div class="evening">Evening 4 · VAE, the paper, the explorer</div>
     <ul class="items">
-      <li class="item" data-min="30"><input type="checkbox" id="c-d2-1" aria-label="Done: tutorial 4.1.1"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#variational-auto-encoders" target="_blank" rel="noopener">Tutorial §4.1.1 Variational Auto-Encoders</a><div class="item-meta"><span class="kind">Tutorial</span><span>30 min</span><span class="tag">short</span></div><p>ACT is trained as a conditional VAE. This is the background you need for the paper's method section.</p></div></li>
+      <li class="item" data-min="40"><input type="checkbox" id="c-d2-7" aria-label="Done: course unit 4 lessons 1 to 3"><div class="item-body"><a class="item-title" href="course/unit-4.html#bc">Course Unit 4, lessons 1–3: behaviour cloning, how it fails, VAEs</a><div class="item-meta"><span class="kind">Course</span><span>40 min</span><span class="tag">short</span></div><p>With <a href="https://lerobot-robot-learning-tutorial.hf.space/#variational-auto-encoders" target="_blank" rel="noopener">tutorial §4.1.1</a> open alongside. ACT is trained as a conditional VAE, and lesson 3 builds the KL term from one worked example.</p></div></li>
       <li class="item" data-min="90"><input type="checkbox" id="c-d2-2" aria-label="Done: ACT paper"><div class="item-body"><a class="item-title" href="https://arxiv.org/abs/2304.13705" target="_blank" rel="noopener">ACT: Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware</a><div class="item-meta"><span class="kind">Paper</span><span>Zhao, Kumar, Levine, Finn, 2023</span><span>90 min</span><span class="tag">short</span></div><p>Read the introduction, the ALOHA hardware section, the method and the ablations closely. Skim the task results.</p></div></li>
       <li class="item" data-min="15"><input type="checkbox" id="c-d2-6" aria-label="Done: ACT explorer"><div class="item-body"><a class="item-title" href="#act-explorer">ACT explorer, on your rig's tensor shapes</a><div class="item-meta"><span class="kind">On this page</span><span>15 min</span><span class="tag">short</span></div><p>After the paper. Every block with its shape, parameter count and name in LeRobot's code. Answer the questions below before you open it.</p></div></li>
       </ul>
     <div class="evening">Evening 5 · tutorial, docs, your toy</div>
     <ul class="items">
-      <li class="item" data-min="45"><input type="checkbox" id="c-d2-3" aria-label="Done: tutorial 4.2"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#action-chunking-with-transformers" target="_blank" rel="noopener">Tutorial §4.2 Action Chunking with Transformers, with the 4.2.1 code</a><div class="item-meta"><span class="kind">Tutorial</span><span>45 min</span></div><p>The same method seen from LeRobot's implementation. Note the config fields that match the paper's chunk size and weighting.</p></div></li>
+      <li class="item" data-min="60"><input type="checkbox" id="c-d2-8" aria-label="Done: course unit 4 lesson 6 and tutorial 4.2"><div class="item-body"><a class="item-title" href="course/unit-4.html#act">Course Unit 4, lesson 6: ACT, then tutorial §4.2 and its code</a><div class="item-meta"><span class="kind">Course</span><span>60 min</span></div><p>The lesson's chunking and ensembling sim first, then <a href="https://lerobot-robot-learning-tutorial.hf.space/#action-chunking-with-transformers" target="_blank" rel="noopener">§4.2</a> for LeRobot's implementation. Note the config fields that match the paper's chunk size and weighting.</p></div></li>
       <li class="item" data-min="30"><input type="checkbox" id="c-d2-4" aria-label="Done: LeRobot IL docs"><div class="item-body"><a class="item-title" href="https://huggingface.co/docs/lerobot/il_robots" target="_blank" rel="noopener">LeRobot docs: Imitation learning on real-world robots</a><div class="item-meta"><span class="kind">Docs</span><span>30 min</span></div><p>The record, train and evaluate commands you'll run in Phase 2A.</p></div></li>
       <li class="item" data-min="90"><input type="checkbox" id="c-d2-5" aria-label="Done: build compounding error toy"><div class="item-body"><a class="item-title" href="#build-1">Build: compounding error and chunking, in one dimension</a><div class="item-meta"><span class="kind">Build</span><span>marimo</span><span>90 min</span></div><p>Your code. The spec below says what to build and leaves the results for you to find.</p></div></li>
     </ul>
@@ -953,19 +897,19 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
 
 </section>
 
-<!-- BRING-UP -->
-<section id="bringup">
+<!-- COURSE -->
+<section id="course">
   <div class="sec-head">
-    <div class="sec-num">After Day 2 · ACT by 20 Dec</div>
-    <h2>Bring-up, demos, ACT</h2>
-    <p>The steps between reading and the first measured policy. Commands are in <code>robotics/BRINGUP.md</code> and <code>so101/COMMANDS.md</code>; this is the outline. Working back from 20 Dec: Days 1–2 by about 7 Dec, bring-up by 10 Dec and demos by 14 Dec leaves six days to train and run the trials.</p>
+    <div class="sec-num">Course · tutorial §2–5</div>
+    <h2>The tutorial in short lessons</h2>
+    <p>Each lesson takes one idea from <a href="https://arxiv.org/html/2510.12403" target="_blank" rel="noopener">Robot Learning: A Tutorial</a>, works the maths through with your arm's numbers, and gives you a sim. Each unit ends with a quiz. Keep the tutorial open alongside: every lesson links its section.</p>
   </div>
-  <ul class="items">
-    <li class="item"><input type="checkbox" id="c-b-1" aria-label="Done: bring-up"><div class="item-body"><span class="item-title">Bring-up</span><div class="item-meta"><span class="kind">Bench</span><span>about two evenings</span></div><p>Both cameras placed and the scene camera heat-tested, follower calibration checked after the flap, the repo scripts run on live motors, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Pass: no serial errors, <code>Status</code> 0 throughout, nothing above about 50 °C. From the calibration check on, lerobot, LeLab and calibration stay frozen until the trials are done.</p></div></li>
-    <li class="item"><input type="checkbox" id="c-b-2" aria-label="Done: 10 demos"><div class="item-body"><span class="item-title">10 demos, all the way through</span><div class="item-meta"><span class="kind">Smoke test</span><span>one evening</span></div><p>Record, train briefly, deploy. The success rate doesn't matter yet: this finds pipeline problems while they're cheap.</p></div></li>
-    <li class="item"><input type="checkbox" id="c-b-3" aria-label="Done: 50 demos"><div class="item-body"><span class="item-title">50 demos</span><div class="item-meta"><span class="kind">Data</span><span>two evenings</span></div><p>One task, pick-and-place into a bin by default, with the scene unchanged from recording to evaluation. Your three recording rules from Day 2 apply here.</p></div></li>
-    <li class="item"><input type="checkbox" id="c-b-4" aria-label="Done: ACT and 20 trials"><div class="item-body"><span class="item-title">ACT and 20 trials</span><div class="item-meta"><span class="kind">Baseline</span><span>by 20 Dec</span></div><p>LeRobot's default 100k steps is about 26 hours on the M1, so rent a GPU or cut the steps. Deploy with <code>n_action_steps=100</code>, log every trial with its failure cause, and film it. Days 3–4 start after this.</p></div></li>
-  </ul>
+  <div class="units" id="course-units">
+    <a class="unit" href="course/unit-2.html" data-unit="u2" data-n="7"><span class="u-num">Unit 2 · §2</span><span class="u-title">Classical robotics</span><span class="u-meta">7 lessons · about 75 min</span><span class="u-when">FK, the Jacobian, the pseudoinverse and feedback, worked by hand. Before the twin and IK project.</span><span class="u-bar"><span></span></span><span class="u-prog"></span></a>
+    <a class="unit" href="course/unit-3.html" data-unit="u3" data-n="6"><span class="u-num">Unit 3 · §3</span><span class="u-title">Robot RL</span><span class="u-meta">6 lessons · about 80 min</span><span class="u-when">Optional, after ACT. RL isn't on the path to 20 Dec.</span><span class="u-bar"><span></span></span><span class="u-prog"></span></a>
+    <a class="unit" href="course/unit-4.html" data-unit="u4" data-n="8"><span class="u-num">Unit 4 · §4 · next</span><span class="u-title">Imitation learning</span><span class="u-meta">8 lessons · about 1 h 50</span><span class="u-when">Lessons 1–3 and 6 with Day 2, before the demos. The rest with Day 3.</span><span class="u-bar"><span></span></span><span class="u-prog"></span></a>
+    <a class="unit" href="course/unit-5.html" data-unit="u5" data-n="6"><span class="u-num">Unit 5 · §5</span><span class="u-title">VLAs</span><span class="u-meta">6 lessons · about 75 min</span><span class="u-when">With Day 3, after your first ACT run.</span><span class="u-bar"><span></span></span><span class="u-prog"></span></a>
+  </div>
 </section>
 
 <!-- LATER -->
@@ -973,7 +917,7 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
   <div class="sec-head">
     <div class="sec-num">After the first ACT run</div>
     <h2>Days 3 and 4</h2>
-    <p>Leave these until your own ACT has trained and failed. They complete the four papers for the post.</p>
+    <p>After your own ACT has trained and failed. They complete the four papers for the post.</p>
   </div>
     <div class="day" id="day-3">
     <div class="day-head">
@@ -983,10 +927,10 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
     </div>
     <p class="day-why">How to model demos that disagree with each other, then what changes when the policy starts from a pretrained vision-language model.</p>
     <ul class="items">
-      <li class="item" data-min="45"><input type="checkbox" id="c-d3-1" aria-label="Done: tutorial 4.1.2 and 4.1.3"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#diffusion-models" target="_blank" rel="noopener">Tutorial §4.1.2 Diffusion Models and §4.1.3 Flow Matching</a><div class="item-meta"><span class="kind">Tutorial</span><span>45 min</span></div><p>Background for both papers today: Diffusion Policy denoises, π0 uses flow matching.</p></div></li>
+      <li class="item" data-min="45"><input type="checkbox" id="c-d3-6" aria-label="Done: course unit 4 lessons 4 and 5"><div class="item-body"><a class="item-title" href="course/unit-4.html#diff">Course Unit 4, lessons 4–5: diffusion and flow matching</a><div class="item-meta"><span class="kind">Course</span><span>45 min</span></div><p>With <a href="https://lerobot-robot-learning-tutorial.hf.space/#diffusion-models" target="_blank" rel="noopener">tutorial §4.1.2–4.1.3</a> alongside. Diffusion Policy denoises, π0 uses flow matching.</p></div></li>
       <li class="item" data-min="60"><input type="checkbox" id="c-d3-2" aria-label="Done: Diffusion Policy paper"><div class="item-body"><a class="item-title" href="https://arxiv.org/abs/2303.04137" target="_blank" rel="noopener">Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</a><div class="item-meta"><span class="kind">Paper</span><span>Chi et al., 2023</span><span>60 min</span></div><p>Read the introduction and the method. Skim the real-world results.</p></div></li>
-      <li class="item" data-min="40"><input type="checkbox" id="c-d3-3" aria-label="Done: tutorial 4.3 and 4.4"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#diffusion-policy" target="_blank" rel="noopener">Tutorial §4.3 Diffusion Policy and §4.4 Optimized Inference</a><div class="item-meta"><span class="kind">Tutorial</span><span>40 min</span></div><p>LeRobot's version, and async inference, which keeps the arm moving while the next chunk is computed.</p></div></li>
-      <li class="item" data-min="60"><input type="checkbox" id="c-d3-4" aria-label="Done: tutorial 5"><div class="item-body"><a class="item-title" href="https://lerobot-robot-learning-tutorial.hf.space/#generalist-robot-policies" target="_blank" rel="noopener">Tutorial §5 Generalist Robot Policies: VLAs, π0, SmolVLA</a><div class="item-meta"><span class="kind">Tutorial</span><span>60 min</span></div><p>SmolVLA is the model you'll fine-tune in Phase 2B.</p></div></li>
+      <li class="item" data-min="40"><input type="checkbox" id="c-d3-7" aria-label="Done: course unit 4 lessons 7 and 8"><div class="item-body"><a class="item-title" href="course/unit-4.html#dp">Course Unit 4, lessons 7–8: Diffusion Policy and async inference</a><div class="item-meta"><span class="kind">Course</span><span>40 min</span></div><p>With <a href="https://lerobot-robot-learning-tutorial.hf.space/#diffusion-policy" target="_blank" rel="noopener">tutorial §4.3–4.4</a> alongside. Async inference keeps the arm moving while the next chunk is computed.</p></div></li>
+      <li class="item" data-min="75"><input type="checkbox" id="c-d3-8" aria-label="Done: course unit 5"><div class="item-body"><a class="item-title" href="course/unit-5.html">Course Unit 5: generalist policies, π0, SmolVLA</a><div class="item-meta"><span class="kind">Course</span><span>75 min</span></div><p>With <a href="https://lerobot-robot-learning-tutorial.hf.space/#generalist-robot-policies" target="_blank" rel="noopener">tutorial §5</a> alongside. SmolVLA is the model you'll fine-tune in Phase 2B.</p></div></li>
       <li class="item" data-min="60"><input type="checkbox" id="c-d3-5" aria-label="Done: pi0 paper"><div class="item-body"><a class="item-title" href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">π0: A Vision-Language-Action Flow Model for General Robot Control</a><div class="item-meta"><span class="kind">Paper</span><span>Physical Intelligence, 2024</span><span>60 min</span></div><p>Read the introduction, the model and the training recipe.</p></div></li>
     </ul>
     <div class="qs">
@@ -995,7 +939,7 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
         <li>What does multimodal mean for actions, and why does a regression loss turn two good demos into one bad one?<span class="where"><a href="https://arxiv.org/abs/2303.04137" target="_blank" rel="noopener">Diffusion Policy</a>, introduction</span><details class="ans"><summary>Answer</summary><p>Several different actions are right for the same observation, like passing an obstacle on the left or on the right. Mean squared error is minimised by the average of the targets, so the model predicts the midpoint of left and right: straight into the obstacle.</p></details></li>
         <li>ACT faces the same problem. What does it use to cope, instead of diffusion?<span class="where">compare ACT's method with Diffusion Policy's</span><details class="ans"><summary>Answer</summary><p>The CVAE latent z, which lets a demo's choice be encoded rather than averaged away, and chunking, which commits to one mode for a whole chunk. With z = 0 at test time it settles on one style instead of sampling between modes.</p></details></li>
         <li>What does π0 use flow matching for, and what is its action expert attached to?<span class="where"><a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">π0</a>, model section</span><details class="ans"><summary>Answer</summary><p>To generate continuous action chunks: it learns a velocity field that carries noise to actions, integrated in a few steps at inference. The action expert is a smaller set of transformer weights attached to a pretrained vision-language model (PaliGemma), attending to its image and language tokens.</p></details></li>
-        <li>What does SmolVLA give up to run on a laptop, and what problem does async inference solve?<span class="where"><a href="https://arxiv.org/html/2510.12403#S4.SS4" target="_blank" rel="noopener">tutorial §4.4</a> and <a href="https://arxiv.org/html/2510.12403#S5.SS4" target="_blank" rel="noopener">§5.4</a></span><details class="ans"><summary>Answer</summary><p>Size: a small VLM with fewer visual tokens per frame and only part of its layers, about 450M parameters against π0's 3.3B, trained on community datasets. Async inference computes the next chunk while the arm is still playing the current one, so there's no pause at chunk boundaries.</p></details></li>
+        <li>What does SmolVLA give up to be seven times smaller than π0, and what problem does async inference solve?<span class="where"><a href="https://arxiv.org/html/2510.12403#S4.SS4" target="_blank" rel="noopener">tutorial §4.4</a> and <a href="https://arxiv.org/html/2510.12403#S5.SS4" target="_blank" rel="noopener">§5.4</a></span><details class="ans"><summary>Answer</summary><p>Size: a small VLM with fewer visual tokens per frame and only part of its layers, about 450M parameters against π0's 3.3B, trained on community datasets. Async inference computes the next chunk while the arm is still playing the current one, so there's no pause at chunk boundaries.</p></details></li>
         <li>For the Phase 2B comparison: which of ACT's assumptions does fine-tuning SmolVLA remove?<span class="where">your own notes</span><details class="ans"><summary>Answer</summary><p>That everything is learned from your 50 demos. ACT starts from ImageNet features and knows nothing about language or other robots, and it does one task with no instruction. SmolVLA starts with vision-language and multi-robot priors and takes the task as text, so it should generalise further from the same demos. Phase 2B tests whether it does.</p></details></li>
       </ul>
     </div>
@@ -1105,8 +1049,8 @@ details.ans > p { margin: 0; padding: 8px 12px; border-left: 3px solid var(--mat
       <div class="entry"><dt>Spline</dt><dd>The toothed output shaft the horn presses onto. The teeth transmit the torque.<span class="yours">the silent, free-swinging shoulder joint during the leader build was a horn not seated on its spline.</span></dd></div>
       <div class="entry"><dt>Encoder</dt><dd>A sensor that reports shaft angle. The STS3215 has a magnetic encoder on the output shaft giving 4096 counts per turn, about 0.088° per count. It's absolute within one turn, so it knows its position at power-on without homing.</dd></div>
       <div class="entry"><dt>Tick / raw position</dt><dd>One encoder count. Raw positions run 0–4095.</dd></div>
-      <div class="entry"><dt>Register</dt><dd>A numbered memory slot in the servo that you read or write over the bus: <code>ID</code>, <code>Goal_Position</code>, <code>Present_Position</code>, <code>Torque_Enable</code>, <code>P_Coefficient</code> and so on. The whole list is the control table.<span class="see"><a href="#regmap">The register map</a></span></dd></div>
-      <div class="entry"><dt>EEPROM vs RAM</dt><dd>EEPROM keeps its contents through power-off and holds settings: ID, baud rate, limits, homing offset. RAM resets at power-off and holds live values: goal position, torque on or off. A <code>Lock</code> register guards EEPROM against accidental writes, and EEPROM wears out after a limited number of writes.<span class="see"><a href="#regmap">Guess which is which in the register map</a></span></dd></div>
+      <div class="entry"><dt>Register</dt><dd>A numbered memory slot in the servo that you read or write over the bus: <code>ID</code>, <code>Goal_Position</code>, <code>Present_Position</code>, <code>Torque_Enable</code>, <code>P_Coefficient</code> and so on. The whole list is the control table.</dd></div>
+      <div class="entry"><dt>EEPROM vs RAM</dt><dd>EEPROM keeps its contents through power-off and holds settings: ID, baud rate, limits, homing offset. RAM resets at power-off and holds live values: goal position, torque on or off. A <code>Lock</code> register guards EEPROM against accidental writes, and EEPROM wears out after a limited number of writes.</dd></div>
       <div class="entry"><dt>Torque enable</dt><dd>On: the motor drives to and holds its goal. Off: the motor goes limp and can be turned by hand, but still reports its position.<span class="yours">the leader runs with torque off, and the follower with torque on.</span></dd></div>
       <div class="entry"><dt>Goal vs present position</dt><dd>Goal is where you told the motor to go, and present is where the encoder says it is. The gap between them is the error the control loop works to remove.</dd></div>
       <div class="entry"><dt>Overload protection</dt><dd>The servo cuts or reduces its own torque when current or load stays too high for too long. It protects the motor, but it can also look like a joint suddenly going weak.</dd></div>

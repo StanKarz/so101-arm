@@ -94,7 +94,7 @@
     });
   }
 
-  const spyMap = { plan: "plan", "day-1": "day-1", "day-2": "day-2", bringup: "bringup", later: "later", failures: "failures", glossary: "glossary" };
+  const spyMap = { plan: "plan", "day-1": "day-1", "day-2": "day-2", bringup: "bringup", course: "course", later: "later", failures: "failures", glossary: "glossary" };
   const navLinks = Array.from(document.querySelectorAll(".topbar nav a"));
   if ("IntersectionObserver" in window) {
     const spy = new IntersectionObserver((es) => {
@@ -106,6 +106,74 @@
     }, { rootMargin: "-25% 0px -70% 0px" });
     Object.keys(spyMap).forEach((id) => { const el = $(id); if (el) spy.observe(el); });
   }
+
+  /* ---------- collapsible sections ---------- */
+  const FOLD_KEY = "so101-study-folds-v1";
+  const FOLD_DEFAULT = { plan: false, "day-1-wrap": true, bringup: false, "day-2-wrap": false, course: false, later: true, failures: true, glossary: true };
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}") || {}; } catch (e) { folds = {}; }
+  const saveFolds = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch (e) { /* storage blocked: folds last this visit */ } };
+  const foldable = [];
+  Object.keys(FOLD_DEFAULT).forEach((id) => {
+    const sec = $(id);
+    const head = sec && sec.querySelector(".day-head, .sec-head");
+    if (!head) return;
+    /* everything beside the path from the section down to its head gets hidden */
+    const path = [];
+    for (let el = head; el && el !== sec; el = el.parentElement) path.push(el);
+    const hideable = [];
+    path.forEach((el) => Array.from(el.parentElement.children).forEach((c) => { if (!path.includes(c) && c.tagName !== "SCRIPT") hideable.push(c); }));
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fold";
+    const num = head.querySelector(".sec-num");
+    if (head.classList.contains("sec-head") && num) { num.classList.add("with-fold"); num.appendChild(btn); } else head.appendChild(btn);
+    const set = (folded, remember) => {
+      sec.classList.toggle("folded", folded);
+      hideable.forEach((c) => c.toggleAttribute("data-folded", folded));
+      btn.setAttribute("aria-expanded", String(!folded));
+      btn.textContent = folded ? "Show ▾" : "Hide ▴";
+      if (remember) { folds[id] = folded; saveFolds(); }
+      if (!folded) window.dispatchEvent(new Event("resize"));
+    };
+    btn.addEventListener("click", () => set(!sec.classList.contains("folded"), true));
+    foldable.push({ sec, set });
+    set(id in folds ? !!folds[id] : FOLD_DEFAULT[id], false);
+  });
+  /* a link into a folded section opens it first */
+  function reveal(hash, remember) {
+    if (!hash || hash.length < 2) return null;
+    let t = null;
+    try { t = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (e) { return null; }
+    if (!t || !t.closest("[data-folded]")) return t;
+    foldable.forEach((f) => { if (f.sec.contains(t)) f.set(false, remember); });
+    return t;
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a) reveal(a.getAttribute("href"), true);
+  });
+  window.addEventListener("hashchange", () => reveal(location.hash, true));
+  if (location.hash) {
+    const t = reveal(location.hash, false);
+    if (t) requestAnimationFrame(() => t.scrollIntoView());
+  }
+
+  /* ---------- course progress, read from the course pages' storage ---------- */
+  function courseProgress() {
+    const box = $("course-units");
+    if (!box) return;
+    let store = {};
+    try { store = JSON.parse(localStorage.getItem("so101-course-v1") || "{}") || {}; } catch (e) { store = {}; }
+    box.querySelectorAll("[data-unit]").forEach((a) => {
+      const u = store[a.dataset.unit] || {}, n = Number(a.dataset.n);
+      const k = Math.min(n, Object.keys(u.done || {}).filter((key) => key !== "quiz" && u.done[key]).length);
+      a.querySelector(".u-bar span").style.width = (100 * k) / n + "%";
+      a.querySelector(".u-prog").textContent = k + " of " + n + " lessons" + (u.quiz != null ? " · quiz " + u.quiz + "/" + (u.quizOf || "?") : "");
+    });
+  }
+  courseProgress();
+  window.addEventListener("pageshow", courseProgress);
 
   /* ---------- copy buttons ---------- */
   document.querySelectorAll("pre .copy").forEach((btn) => {
@@ -151,100 +219,17 @@
   })();
 
 
-  /* ---------- register map: EEPROM or RAM, self-test ---------- */
-  (function () {
-    const grid = $("rm-grid");
-    if (!grid) return;
-    // [address, register, E(EPROM) or R(AM), touched by, what it means on your arm]
-    const R = [
-      [3, "Model_Number", "E", "", "Factory, read-only. 777 on all twelve of your motors, which is why the 12 V and 7.4 V variants look identical to LeRobot."],
-      [5, "ID", "E", "setup", "Written once per motor by lerobot-setup-motors or set_motor_id.py. It survives unplugging, which is why the IDs from 25 Oct still answer."],
-      [6, "Baud_Rate", "E", "setup", "Written with the ID. If it were RAM, every motor would fall back to the factory rate at power-on and the bus would go silent."],
-      [7, "Return_Delay_Time", "E", "connect", "LeRobot sets it to 0 on every connect, so motors answer without waiting."],
-      [9, "Min_Position_Limit", "E", "cal", "range_min from calibration, e.g. 1310 on the follower gripper."],
-      [11, "Max_Position_Limit", "E", "cal", "range_max from calibration, e.g. 2809 on the follower gripper."],
-      [13, "Max_Temperature_Limit", "E", "", "Factory cut-off in °C. inspect_motors.py prints it next to the live temperature."],
-      [14, "Max_Voltage_Limit", "E", "", "The fingerprint: 140, 80 or 120 tells the 12 V and 7.4 V variants apart (failure 2)."],
-      [16, "Max_Torque_Limit", "E", "connect", "LeRobot writes 500 (half) to the follower gripper on every connect, because it stalls on every grasp."],
-      [21, "P_Coefficient", "E", "connect", "16, written on every connect. Being EEPROM, it stays 16 after LeRobot exits."],
-      [22, "D_Coefficient", "E", "connect", "32, written on every connect."],
-      [23, "I_Coefficient", "E", "connect", "0, written on every connect. No integral term is why the follower sags under gravity."],
-      [28, "Protection_Current", "E", "connect", "Gripper set to 250 on connect. Factory values (310, 500, 300) are the other half of the fingerprint."],
-      [31, "Homing_Offset", "E", "cal", "Written at the mid-pose Enter so that pose reads 2047. The calibration lives in the motor as much as in follower.json."],
-      [33, "Operating_Mode", "E", "connect", "0, position mode, set on every connect."],
-      [36, "Overload_Torque", "E", "connect", "Gripper set to 25 % on connect: the torque it drops to when overloaded."],
-      [40, "Torque_Enable", "R", "connect", "The first RAM register. Resets to 0, so every motor powers up limp; LeRobot turns it on for the follower and leaves the leader off."],
-      [41, "Acceleration", "R", "connect", "254 on every connect, the fastest ramp."],
-      [42, "Goal_Position", "R", "loop", "Written 60 times a second in teleop: the leader's position, sent to the follower. Gone at power-off, as it should be."],
-      [55, "Lock", "R", "connect", "Guards EEPROM. LeRobot opens it whenever torque is off and closes it when torque goes on."],
-      [56, "Present_Position", "R", "loop", "Read every tick: the encoder count. find_mid_pose.py and check_ids.py read it too."],
-      [62, "Present_Voltage", "R", "", "Live, in 0.1 V. 121–123 on the follower since the 5 A brick."],
-      [63, "Present_Temperature", "R", "", "Live °C. The number to log after each soak run."],
-      [65, "Status", "R", "", "Live alarm bits: voltage, sensor, temperature, current, load. 0 means healthy."],
-    ];
-    const guessBox = $("rm-guess"), log = $("rm-log"), score = $("rm-score"), which = $("rm-which");
-    const btns = Array.from(guessBox.querySelectorAll("button"));
-    const state = R.map(() => null); // null, "right", "wrong"
-    let sel = -1, filt = "all";
-    const WHO = { setup: "motor setup", cal: "calibration", connect: "every LeRobot connect", loop: "the teleop loop", "": "read only, or factory" };
-    grid.innerHTML = R.map((r, i) => '<button type="button" class="rm-cell" data-i="' + i + '" aria-pressed="false"><span class="a">' + r[0] + '</span><span class="nm">' + r[1] + "</span></button>").join("");
-    const cells = Array.from(grid.children);
-    function paint() {
-      cells.forEach((c, i) => {
-        const r = R[i];
-        c.classList.toggle("E", state[i] !== null && r[2] === "E");
-        c.classList.toggle("R", state[i] !== null && r[2] === "R");
-        c.classList.toggle("wrong", state[i] === "wrong");
-        c.classList.toggle("dim", filt !== "all" && r[3] !== filt);
-        c.setAttribute("aria-pressed", String(i === sel));
-      });
-      const right = state.filter((x) => x === "right").length, guessed = right + state.filter((x) => x === "wrong").length, left = state.filter((x) => !x).length;
-      score.textContent = state.some(Boolean) ? right + " of " + guessed + " guessed right · " + left + " left" + (left ? "" : ". Look at the address where the colour changes.") : "";
-      btns.forEach((b) => { b.disabled = sel < 0 || state[sel] !== null; });
-    }
-    function explain(i) {
-      const r = R[i];
-      return r[1] + " · address " + r[0] + " · " + (r[2] === "E" ? "EEPROM, survives power-off" : "RAM, resets at power-off") + " · touched by " + WHO[r[3]] + ". " + r[4];
-    }
-    grid.addEventListener("click", (e) => {
-      const c = e.target.closest(".rm-cell");
-      if (!c) return;
-      sel = +c.dataset.i;
-      which.textContent = R[sel][1];
-      log.textContent = state[sel] ? explain(sel) : "Where does " + R[sel][1] + " live?";
-      paint();
-    });
-    guessBox.addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-g]");
-      if (!b || sel < 0 || state[sel]) return;
-      const ok = b.dataset.g === R[sel][2];
-      state[sel] = ok ? "right" : "wrong";
-      log.textContent = (ok ? "Right. " : "Not quite. ") + explain(sel);
-      paint();
-    });
-    $("rm-filter").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-f]");
-      if (!b) return;
-      filt = b.dataset.f;
-      $("rm-filter").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      paint();
-    });
-    $("rm-reveal").addEventListener("click", () => { R.forEach((_, i) => { if (!state[i]) state[i] = "shown"; }); if (sel >= 0) log.textContent = explain(sel); paint(); });
-    $("rm-hide").addEventListener("click", () => { state.fill(null); sel = -1; which.textContent = "Pick a register"; log.textContent = "Start with ID: you set it once on 25 Oct and it still answers."; paint(); });
-    paint();
-  })();
-
   /* ---------- route map ---------- */
   (function () {
     const svg = $("route-svg");
     if (!svg) return;
     const S = [
       { id: "teleop", x: 50, y: 110, name: "Teleop", sub: "29 Oct", state: "done", when: "Done, 29 Oct", title: "Both arms built, first teleop clean", what: "Calibrated, 80 s of teleop, Status 0 on every motor afterwards, follower 32–38 °C. Wrist camera and Insta360 both open in the modes you'll record.", out: "21 snags logged, which is the raw material for the first post." },
-      { id: "day1", x: 125, y: 110, name: "Day 1", sub: "now", state: "now", when: "Now · about 5 h · by about 3 Dec", title: "The arm you built, second pass", what: "The seven chapters, the register map, tutorial §1 and §2, a week after the bench. Try each chapter's questions before rereading it.", out: "Answers that match the hidden ones without peeking.", href: "#day-1" },
-      { id: "day2", x: 200, y: 110, name: "Day 2", sub: "", state: "next", when: "About 5 h · by about 7 Dec", title: "ACT, before any recording", what: "VAE background, the ACT paper, the explorer, tutorial §4.2, the LeRobot docs and your 1-D compounding-error toy. It comes before bring-up and demos because your recording rules come from it.", out: "Three rules for recording the 50 demos.", href: "#day-2" },
-      { id: "bringup", x: 280, y: 110, name: "Bring-up", sub: "", state: "next", when: "After Day 2 · two evenings · by about 10 Dec", title: "Bring-up", what: "Both cameras placed and tested, follower calibration checked after the flap, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Steps in robotics/BRINGUP.md.", out: "A rig you trust to record 50 demos.", href: "#bringup" },
-      { id: "d10", x: 360, y: 110, name: "10 demos", sub: "smoke test", state: "next", when: "After bring-up · one evening", title: "10 demos, all the way through", what: "Record 10 episodes and push them through training and deployment. The result doesn't matter yet: this catches rig and pipeline problems while they're cheap.", out: "A policy, however bad, moving the real arm.", href: "#bringup" },
-      { id: "d50", x: 445, y: 110, name: "50 demos", sub: "", state: "next", when: "By about 14 Dec · two evenings", title: "50 demos, scene frozen", what: "One task. Pick-and-place into a bin is the default, and a gravity-fed dispenser (Bercik) makes demos and evaluations repeatable. The scene stays unchanged from recording through evaluation.", out: "A dataset on the Hub.", href: "#bringup" },
+      { id: "day1", x: 125, y: 110, name: "Day 1", sub: "3 Dec", state: "done", when: "Done, 3 Dec", title: "The arm you built, second pass", what: "The five chapters and tutorial §1 and §2, a week after the bench.", out: "Answers that match the hidden ones without peeking.", href: "#day-1" },
+      { id: "day2", x: 280, y: 110, name: "Day 2", sub: "", state: "next", when: "Alongside bring-up · about 5.5 h · by about 6 Dec", title: "ACT, before any recording", what: "Course Unit 4 lessons 1–3 and 6, the ACT paper, the explorer, tutorial §4.2, the LeRobot docs and your 1-D compounding-error toy. It comes before the demos because your recording rules come from it.", out: "Three rules for recording the 50 demos.", href: "#day-2" },
+      { id: "bringup", x: 200, y: 110, name: "Bring-up", sub: "now", state: "now", when: "Now · two evenings · by about 4 Dec", title: "Bring-up", what: "Both cameras placed and tested, follower calibration checked after the flap, 12 teleop runs with motor temperatures logged, and a 5-episode LeLab recording that loads and replays. Steps in robotics/BRINGUP.md.", out: "A rig you trust to record 50 demos.", href: "#bringup" },
+      { id: "d10", x: 360, y: 110, name: "10 demos", sub: "smoke test", state: "next", when: "After bring-up and Day 2 · one evening · about 7 Dec", title: "10 demos, all the way through", what: "Record 10 episodes and push them through training and deployment. The result doesn't matter yet: this catches rig and pipeline problems while they're cheap.", out: "A policy, however bad, moving the real arm.", href: "#bringup" },
+      { id: "d50", x: 445, y: 110, name: "50 demos", sub: "", state: "next", when: "By about 12 Dec · two evenings", title: "50 demos, scene frozen", what: "One task. Pick-and-place into a bin is the default, and a gravity-fed dispenser (Bercik) makes demos and evaluations repeatable. The scene stays unchanged from recording through evaluation.", out: "A dataset on the Hub.", href: "#bringup" },
       { id: "act", x: 540, y: 110, name: "ACT", sub: "20 Dec", r: 12, state: "next", when: "By 20 Dec 2026", title: "LeRobot's ACT on the real arm", what: "Train, deploy, 20 trials, log every failure and its cause, film it. Measured on your Mac: 0.92 s per training step at batch 8, so LeRobot's default 100k steps is about 26 hours before data loading. Rented GPU or fewer steps gets decided here.", out: "A success rate out of 20. Everything to the right is compared against it and waits for it." },
       { id: "myact", x: 670, y: 40, name: "Your own ACT", sub: "22 Jan", side: true, state: "next", when: "By 22 Jan 2027", title: "Minimal ACT, written by hand", what: "CVAE and z, transformer decoder and chunks, temporal ensembling. Same demos, same 20 trials. Read LeRobot's implementation only after yours runs, and note what differs. Writing it yourself is how the method sticks.", out: "A comparison against LeRobot's number." },
       { id: "vla", x: 670, y: 110, name: "SmolVLA", sub: "31 Jan", state: "next", when: "By 31 Jan 2027", title: "Fine-tune a VLA", what: "Inference first, to see where it fails. Then fine-tune on the same demos. Same 20 trials against both ACTs, then unseen objects and positions.", out: "\"From Scratch vs Fine-Tuned\" post." },
@@ -293,7 +278,7 @@
     const pick = (e) => { const g = e.target.closest(".stop"); if (g) select(g.dataset.id); };
     svg.addEventListener("click", pick);
     svg.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
-    select("day1");
+    select("bringup");
   })();
 
   /* ---------- gear ratio ---------- */
@@ -1360,252 +1345,6 @@
     cv.addEventListener("pointercancel", up);
     fitCanvas(cv, 0.42, 360, 340);
     window.addEventListener("resize", () => { if (!onscreen) fitCanvas(cv, 0.42, 360, 340); });
-  })();
-
-  /* ---------- camera views ---------- */
-  (function () {
-    const holder = $("cam-stage");
-    if (!holder) return;
-    let invalidate = () => {};
-    buildSliders($("cam-sliders"));
-    buildPoseButtons($("cam-poses"));
-    const cfg = { d: 50, h: 30, lat: 0, fov: 90, leader: 45, bx: 24, by: 0 };
-    const units = { d: " cm", h: " cm", lat: " cm", fov: "°", leader: " cm", bx: " cm" };
-    Object.keys(units).forEach((k) => {
-      const el = $("cam-" + k), v = $("cam-" + k + "-v");
-      const show = () => { v.textContent = el.value + units[k]; };
-      el.addEventListener("input", () => { cfg[k] = +el.value; if (k === "bx") cfg.by = 0; show(); invalidate(); });
-      show();
-    });
-    $("cam-grid").addEventListener("change", () => invalidate());
-    whenVisible(holder, () => {
-      loadDeps().then(init).catch((err) => failStage(holder, err));
-    });
-    function init() {
-      const C = core(), T = window.THREE;
-      const cv = $("cam-cv"), ov = $("cam-ov");
-      const TABLE = -0.0024, PAN_X = 0.0388;
-      let W = 0, H = 0, rects = null;
-      const scene = new T.Scene();
-      C.addLights(scene);
-      const overview = new T.PerspectiveCamera(32, 1.2, 0.01, 12);
-      overview.up.set(0, 0, 1);
-      overview.position.set(0.95, -1.05, 0.72);
-      overview.layers.enable(1);
-      const wristCam = new T.PerspectiveCamera(92, 4 / 3, 0.015, 3);
-      const sceneCam = new T.PerspectiveCamera(60, 16 / 9, 0.02, 4);
-      sceneCam.up.set(0, 0, 1);
-      let controls = null;
-      C.wheelGuard(cv, () => controls);
-      const resize = () => {
-        W = holder.clientWidth;
-        if (W >= 620) {
-          H = Math.round(Math.min(W * 0.56, 560));
-          const cw = (H - 8) / 1.3125;
-          rects = {
-            over: { x: 0, y: 0, w: Math.round(W - cw - 8), h: H },
-            wrist: { x: Math.round(W - cw), y: 0, w: Math.round(cw), h: Math.round(cw * 0.75) },
-            scene: { x: Math.round(W - cw), y: Math.round(cw * 0.75) + 8, w: Math.round(cw), h: Math.round((cw * 9) / 16) },
-          };
-        } else {
-          const col = Math.floor((W - 8) / 2), overH = Math.round(W * 0.62);
-          H = overH + 8 + Math.round(col * 0.75);
-          rects = {
-            over: { x: 0, y: 0, w: W, h: overH },
-            wrist: { x: 0, y: overH + 8, w: col, h: Math.round(col * 0.75) },
-            scene: { x: col + 8, y: overH + 8, w: col, h: Math.round((col * 9) / 16) },
-          };
-        }
-        cv.style.height = H + "px";
-        stage.renderer.setSize(W, H, false);
-        overview.aspect = rects.over.w / rects.over.h;
-        overview.updateProjectionMatrix();
-        const dpr = window.devicePixelRatio || 1;
-        ov.width = Math.round(W * dpr);
-        ov.height = Math.round(H * dpr);
-        ov.style.width = W + "px";
-        ov.style.height = H + "px";
-      };
-      const stage = C.makeStage(cv, holder, draw, resize);
-      invalidate = stage.invalidate;
-      controls = new T.OrbitControls(overview, cv);
-      controls.target.set(0.2, 0.08, 0.08);
-      controls.update();
-      controls.addEventListener("change", () => stage.invalidate());
-      resize();
-
-      const desk = new T.Mesh(new T.PlaneGeometry(2.4, 2.0), new T.MeshStandardMaterial({ color: C.col("--desk"), roughness: 0.95 }));
-      desk.position.set(0.3, 0, TABLE - 0.0005);
-      desk.receiveShadow = true;
-      scene.add(desk);
-      const PATCH_C = [PAN_X + 0.2, 0];
-      const patch = new T.Mesh(new T.PlaneGeometry(0.4, 0.4), new T.MeshStandardMaterial({ color: C.col("--patch"), roughness: 0.9 }));
-      patch.position.set(PATCH_C[0], PATCH_C[1], TABLE);
-      patch.receiveShadow = true;
-      scene.add(patch);
-      const block = new T.Mesh(new T.BoxGeometry(0.025, 0.025, 0.025), new T.MeshStandardMaterial({ color: C.col("--signal"), roughness: 0.55 }));
-      block.castShadow = true;
-      scene.add(block);
-
-      const mats = C.makeMats();
-      const follower = C.makeRobot("follower", mats), leader = C.makeRobot("leader", mats);
-      scene.add(follower.group, leader.group);
-      const pick = C.pickRange();
-      const camLink = follower.links.wrist_camera_link, camMeshes = camLink.meshes.concat(follower.links.wrist_camera_mount_link.meshes);
-      const flip = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
-      const roll = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 2);
-      wristCam.quaternion.copy(flip).multiply(roll);
-      wristCam.position.set(0, 0, 0.0265);
-      camLink.group.add(wristCam);
-
-      /* scene camera marker, overview only */
-      const body = new T.Mesh(new T.BoxGeometry(0.04, 0.028, 0.03), new T.MeshStandardMaterial({ color: C.col("--servo"), roughness: 0.5 }));
-      body.layers.set(1);
-      scene.add(body);
-      const frustumGeo = new T.BufferGeometry();
-      const frustum = new T.LineSegments(frustumGeo, new T.LineBasicMaterial({ color: C.col("--mark") }));
-      frustum.layers.set(1);
-      scene.add(frustum);
-      const LOOK = new T.Vector3(PAN_X + 0.15, 0, 0.02);
-
-      const inView = (p, cam) => {
-        const c = p.clone().applyMatrix4(cam.matrixWorldInverse);
-        if (c.z > -cam.near) return null;
-        const n = p.clone().project(cam);
-        return n;
-      };
-      const inFrame = (p, cam) => { const n = inView(p, cam); return !!n && Math.abs(n.x) <= 1 && Math.abs(n.y) <= 1; };
-      function blockBox(cam, pw, ph) {
-        const c = block.position, s = 0.0125;
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (const dx of [-s, s]) for (const dy of [-s, s]) for (const dz of [-s, s]) {
-          const n = inView(new T.Vector3(c.x + dx, c.y + dy, c.z + dz), cam);
-          if (!n) return null;
-          const px = ((n.x + 1) / 2) * pw, py = ((1 - n.y) / 2) * ph;
-          x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
-        }
-        if (x1 < 0 || y1 < 0 || x0 > pw || y0 > ph) return null;
-        return { x0: Math.max(0, x0), x1: Math.min(pw, x1), y0: Math.max(0, y0), y1: Math.min(ph, y1), w: x1 - x0, h: y1 - y0 };
-      }
-      const tokensIn = (b, cols, rows) => {
-        if (!b) return { n: 0, c0: 0, c1: -1, r0: 0, r1: -1 };
-        const c0 = Math.floor(b.x0 / 32), c1 = Math.min(cols - 1, Math.floor((b.x1 - 0.001) / 32));
-        const r0 = Math.floor(b.y0 / 32), r1 = Math.min(rows - 1, Math.floor((b.y1 - 0.001) / 32));
-        return { n: (c1 - c0 + 1) * (r1 - r0 + 1), c0, c1, r0, r1 };
-      };
-      function renderView(cam, r) {
-        const y = H - r.y - r.h;
-        stage.renderer.setViewport(r.x, y, r.w, r.h);
-        stage.renderer.setScissor(r.x, y, r.w, r.h);
-        stage.renderer.render(scene, cam);
-      }
-      function overlayView(ctx, r, label, info, grid, nw, nh, tk) {
-        const showGrid = $("cam-grid").checked;
-        const ink = tok("--ink"), mark = tok("--mark");
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(r.x, r.y, r.w, r.h);
-        ctx.clip();
-        if (grid && showGrid) {
-          const sx = r.w / nw, sy = r.h / nh;
-          ctx.strokeStyle = "rgba(255,255,255,.35)";
-          ctx.lineWidth = 0.6;
-          ctx.beginPath();
-          for (let c = 0; c <= grid[0]; c++) { ctx.moveTo(r.x + c * 32 * sx, r.y); ctx.lineTo(r.x + c * 32 * sx, r.y + r.h); }
-          for (let w = 0; w <= grid[1]; w++) { ctx.moveTo(r.x, r.y + w * 32 * sy); ctx.lineTo(r.x + r.w, r.y + w * 32 * sy); }
-          ctx.stroke();
-          if (tk.n) {
-            ctx.strokeStyle = mark;
-            ctx.lineWidth = 2;
-            ctx.fillStyle = mark;
-            ctx.globalAlpha = 0.28;
-            ctx.fillRect(r.x + tk.c0 * 32 * sx, r.y + tk.r0 * 32 * sy, (tk.c1 - tk.c0 + 1) * 32 * sx, (tk.r1 - tk.r0 + 1) * 32 * sy);
-            ctx.globalAlpha = 1;
-            ctx.strokeRect(r.x + tk.c0 * 32 * sx, r.y + tk.r0 * 32 * sy, (tk.c1 - tk.c0 + 1) * 32 * sx, (tk.r1 - tk.r0 + 1) * 32 * sy);
-          }
-        }
-        ctx.restore();
-        ctx.font = "11px " + tok("--f-mono");
-        const text = label + (info ? " · " + info : "");
-        const tw = ctx.measureText(text).width;
-        ctx.fillStyle = tok("--surface");
-        ctx.fillRect(r.x + 6, r.y + 6, tw + 10, 18);
-        ctx.fillStyle = ink;
-        ctx.textAlign = "left";
-        ctx.fillText(text, r.x + 11, r.y + 19);
-      }
-      function draw() {
-        if (!rects) return;
-        follower.apply();
-        leader.group.position.set(0, cfg.leader / 100, 0);
-        leader.apply();
-        if (cfg.by === 0) block.position.set(PAN_X + cfg.bx / 100, 0, TABLE + 0.0125);
-        else block.position.set(cfg.bxW, cfg.by, TABLE + 0.0125);
-        sceneCam.position.set(PAN_X + cfg.d / 100, cfg.lat / 100, TABLE + cfg.h / 100);
-        sceneCam.lookAt(LOOK);
-        sceneCam.fov = deg(2 * Math.atan(Math.tan(rad(cfg.fov / 2)) * (9 / 16)));
-        sceneCam.updateProjectionMatrix();
-        sceneCam.updateMatrixWorld();
-        body.position.copy(sceneCam.position);
-        body.quaternion.copy(sceneCam.quaternion);
-        const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map((c) => {
-          const v = new T.Vector3(c[0], c[1], 0.5).unproject(sceneCam).sub(sceneCam.position).normalize();
-          const t = v.z < -0.001 ? clamp((TABLE - sceneCam.position.z) / v.z, 0.05, 1.3) : 1.3;
-          return sceneCam.position.clone().addScaledVector(v, t);
-        });
-        const pts = [];
-        corners.forEach((c, i) => { pts.push(sceneCam.position, c, c, corners[(i + 1) % 4]); });
-        frustumGeo.setFromPoints(pts);
-
-        const r3 = stage.renderer;
-        r3.setScissorTest(true);
-        r3.shadowMap.autoUpdate = false;
-        r3.shadowMap.needsUpdate = true;
-        renderView(overview, rects.over);
-        renderView(sceneCam, rects.scene);
-        camMeshes.forEach((m) => { m.visible = false; });
-        renderView(wristCam, rects.wrist);
-        camMeshes.forEach((m) => { m.visible = true; });
-        r3.setScissorTest(false);
-
-        const bw = blockBox(wristCam, 640, 480), bs = blockBox(sceneCam, 640, 360);
-        const tw = tokensIn(bw, 20, 15), ts = tokensIn(bs, 20, 12);
-        const dpr = window.devicePixelRatio || 1, ctx = ov.getContext("2d");
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, W, H);
-        overlayView(ctx, rects.over, "bench", "drag to orbit");
-        overlayView(ctx, rects.wrist, "wrist 640×480", "", [20, 15], 640, 480, tw);
-        overlayView(ctx, rects.scene, "scene 640×360", "", [20, 12], 640, 360, ts);
-
-        const leaderPts = Object.values(leader.links).map((l) => new T.Vector3().setFromMatrixPosition(l.group.matrixWorld));
-        const leaderIn = leaderPts.filter((p) => inFrame(p, sceneCam)).length;
-        const patchIn = [[-1, -1], [1, -1], [1, 1], [-1, 1]].filter((c) => inFrame(new T.Vector3(PATCH_C[0] + c[0] * 0.2, PATCH_C[1] + c[1] * 0.2, TABLE), sceneCam)).length;
-        let reachIn = 0, reachN = 0;
-        for (let a = -110; a <= 110; a += 10) {
-          reachN++;
-          if (inFrame(new T.Vector3(pick.panX + pick.rmax * Math.cos(rad(a)), pick.rmax * Math.sin(rad(a)), TABLE), sceneCam)) reachIn++;
-        }
-        const baseIn = inFrame(new T.Vector3(0.02, 0, 0.02), sceneCam);
-        const fmtB = (b, t, tot) => (b ? Math.round(b.w) + "×" + Math.round(b.h) + " px · " + t.n + " of " + tot + " tokens" : "out of frame");
-        const warn = (s) => '<b style="color:var(--signal)">' + s + "</b>";
-        $("cam-readout").innerHTML =
-          "<span>wrist block <b>" + fmtB(bw, tw, 300) + "</b></span><span>scene block <b>" + fmtB(bs, ts, 240) + "</b></span>" +
-          "<span>leader " + (leaderIn ? warn("in frame, " + leaderIn + " of " + leaderPts.length + " links") : "<b>out of frame</b>") + "</span>" +
-          "<span>patch corners <b>" + patchIn + " of 4</b></span><span>outer pick reach <b>" + reachIn + " of " + reachN + " points</b></span><span>base " + (baseIn ? "<b>in frame</b>" : warn("out of frame")) + "</span>";
-      }
-      $("cam-under").addEventListener("click", () => {
-        follower.apply();
-        const tip = new T.Vector3().setFromMatrixPosition(follower.links.gripper_frame_link.group.matrixWorld);
-        cfg.by = Math.abs(tip.y) < 1e-4 ? 1e-4 : tip.y;
-        cfg.bxW = tip.x;
-        $("cam-bx").value = clamp(Math.round((tip.x - PAN_X) * 100), 10, 40);
-        $("cam-bx-v").textContent = Math.round((tip.x - PAN_X) * 100) + " cm";
-        stage.invalidate();
-      });
-      poseCbs.push(() => stage.invalidate());
-      onTheme(() => stage.invalidate());
-      stage.invalidate();
-    }
   })();
 
   /* ---------- ACT explorer ---------- */

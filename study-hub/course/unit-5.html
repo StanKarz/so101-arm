@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unit 5 · VLAs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="course.css">
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-unit="u5">
+
+<header class="topbar">
+  <a class="back" id="hub-link" href="../index.html#course">← Study hub</a>
+  <nav class="units" id="unit-nav" aria-label="Units"></nav>
+  <div class="meter"><div class="meter-bar"><span id="u-fill"></span></div><span class="meter-text" id="u-text"></span></div>
+</header>
+
+<div class="shell">
+<aside class="side">
+  <div class="unit-head">
+    <div class="eyebrow">Unit 5 · tutorial §5</div>
+    <h1>Generalist policies and VLAs</h1>
+    <p>How one policy learns many tasks from millions of other people's demos, and how π0 and SmolVLA bolt an action head onto a vision-language model. About 75 minutes. Do it after ACT works.</p>
+  </div>
+  <nav aria-label="Lessons"><ol id="lesson-list"></ol></nav>
+</aside>
+
+<main>
+
+<!-- 1 -->
+<section class="lesson" id="scale" data-title="Scale" data-min="10" data-ref="S5.SS1" data-sec="5.1">
+  <h2>From 50 demos to 10 million</h2>
+  <div class="prose">
+    <p>Everything in Unit 4 trains one policy for one task on one robot. Your ACT run will learn "pick the block, drop it in the bin" from about 50 demos and nothing else. A generalist policy is trained once on many tasks and robots, then told what to do in words.</p>
+    <p>The tutorial traces how the datasets grew. The bars are on a log scale: each gridline is ten times the last.</p>
+  </div>
+  <div class="figure" id="sc-sim">
+    <canvas class="pick" id="sc-cv" aria-label="Dataset sizes on a log scale, from your 50 demos to pi0's 10 million trajectories. Click a bar for details."></canvas>
+    <div class="sliders">
+      <label for="sc-s"><span>your seconds per demo, reset included <b id="sc-s-v"></b></span><input type="range" id="sc-s" min="20" max="180" step="5" value="60"></label>
+    </div>
+    <div class="readout" id="sc-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Click each bar. Then read the right-hand column: the time it would take you to record that dataset on your bench, without breaks, at the pace on the slider.</p>
+  <div class="prose">
+    <p>Two ways to get that much data. Centralised: one lab, its own robots, months of collection (RT-1, π0's private data). Decentralised: pool what many labs already recorded (Open X-Embodiment from 21 institutions, and the LeRobot community datasets SmolVLA trains on). Pooling is cheaper but messier: different cameras, frame rates and action spaces. The tutorial notes that mixing embodiments carelessly can make a model worse on each one, which it calls negative transfer.</p>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="lesson" id="tokens" data-title="Actions as tokens" data-min="12" data-ref="S5.SS1" data-sec="5.1" hidden>
+  <h2>Actions as words: RT-1, RT-2, OpenVLA</h2>
+  <div class="prose">
+    <p>Language models output one token at a time from a fixed vocabulary. The first generalist robot policies made actions fit that mould: chop each joint's range into 256 bins and treat the bin index as a token. RT-1 did it with six 256-bin dimensions; RT-2 and OpenVLA write the bins as tokens in the language model's own vocabulary, so the same network that answers questions about an image can also output a move.</p>
+  </div>
+  <ol class="steps">
+    <li><span>Bin width for one joint, e.g. your shoulder pan over 195°</span><div>\[ \Delta = \frac{195^\circ}{256} = 0.76^\circ \]</div></li>
+    <li><span>Worst-case rounding error is half a bin</span><div>\[ \tfrac12\Delta = 0.38^\circ \]</div></li>
+    <li><span>At the gripper, 30 cm from the shoulder, an angle error \(\delta\) in radians moves the tip by \(r\delta\)</span><div>\[ 30\,\text{cm} \times 0.38^\circ \times \tfrac{\pi}{180} = 2.0\,\text{mm} \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>2 mm is fine for a block. The bigger cost is speed: a language model emits tokens one after another, one forward pass each. Six joints times a 50-step chunk is 300 passes before the arm can move.</p>
+  </div>
+  <div class="figure" id="tk-sim">
+    <canvas id="tk-cv" aria-label="A smooth joint trajectory and its binned version."></canvas>
+    <div class="sliders">
+      <label for="tk-b"><span>bits per action <b id="tk-b-v"></b></span><input type="range" id="tk-b" min="2" max="8" value="4"></label>
+      <label for="tk-h"><span>chunk length \(H\) <b id="tk-h-v"></b></span><input type="range" id="tk-h" min="1" max="100" value="50"></label>
+    </div>
+    <div class="readout" id="tk-out"></div>
+  </div>
+  <p class="try"><b>Try</b>At 2 bits the trajectory becomes a staircase. Step up to 8 bits (256 bins) and the error drops below half a degree. Then raise the chunk length and compare the number of sequential network passes with the 10 that flow matching needs for a whole chunk.</p>
+</section>
+
+<!-- 3 -->
+<section class="lesson" id="vla" data-title="VLM to VLA" data-min="10" data-ref="S5.SS2" data-sec="5.2" hidden>
+  <h2>From a vision-language model to a VLA</h2>
+  <div class="prose">
+    <p>A vision-language model (VLM) is two parts. A vision encoder, SigLIP in both π0 and SmolVLA, cuts each image into small square patches (16 × 16 pixels in SmolVLA) and turns every patch into a vector. A language model then reads those image vectors followed by the text, and writes an answer.</p>
+    <p>A VLA keeps the VLM and changes the ends. It adds the robot's joint state to the input, and swaps the text answer for an action chunk. Since π0, the actions come from a separate, smaller network, the action expert, trained with flow matching (Unit 4, lesson 5). The VLM supplies what it learned from billions of web images and captions: what a block is, what "left of the cup" means.</p>
+  </div>
+  <div class="figure" id="vl-sim">
+    <div class="fig-cap">The token sequence each model reads. Hover or tap a block for what it is.</div>
+    <div class="controls">
+      <div class="seg" id="vl-kind" role="group" aria-label="Model"><button type="button" data-v="vlm" aria-pressed="true">VLM answering a question</button><button type="button" data-v="vla" aria-pressed="false">VLA moving the arm</button></div>
+    </div>
+    <div class="tok-strip" id="vl-strip"></div>
+    <div class="readout" id="vl-out"></div>
+  </div>
+  <div class="prose">
+    <p>Two things change in training. The VLM was trained on next-token prediction; the action expert is trained on the flow-matching loss against your demos. And gradients from that loss can damage what the VLM knows. Driess et al. (2025), cited in the tutorial, found that letting the flow-matching gradients flow back into the VLM hurts, and that blocking them works better. They call it knowledge insulation.</p>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="lesson" id="pi0" data-title="π0" data-min="16" data-ref="S5.SS3" data-sec="5.3" hidden>
+  <h2>π0: a VLM, an action expert and one attention mask</h2>
+  <div class="prose">
+    <p>π0 (Black et al., 2024) is the model the rest of the field copies. The parts:</p>
+  </div>
+  <div class="table-wrap"><table class="nums">
+    <tr><th>part</th><th>what it is</th></tr>
+    <tr><td>VLM</td><td>PaliGemma, with a Gemma language model of about 2.6B parameters</td></tr>
+    <tr><td>action expert</td><td>about 300M parameters, initialised from scratch</td></tr>
+    <tr><td>inputs</td><td>up to 3 camera views (missing ones masked), the instruction, the joint state</td></tr>
+    <tr><td>output</td><td>a chunk of 50 actions, from about 10 flow-matching steps</td></tr>
+    <tr><td>data</td><td>10M+ trajectories, about 9.1% of them from open datasets (Open X-Embodiment, DROID)</td></tr>
+  </table></div>
+  <div class="prose">
+    <h3>Who attends to whom</h3>
+    <p>All the tokens sit in one sequence: the prefix (images and instruction), then the state, then the noisy actions. π0's mask splits them into three blocks. A 1 means "rows in this block can see columns in that block":</p>
+    <p>\[ \begin{array}{c|ccc} & \text{prefix} & \text{state} & \text{actions} \\ \hline \text{prefix} & 1 & 0 & 0 \\ \text{state} & 1 & 1 & 0 \\ \text{actions} & 1 & 1 & 1 \end{array} \]</p>
+    <p>The prefix never looks at the state or the actions, and those are the only tokens that change between denoising steps. So the network computes the prefix once per chunk, caches its keys and values, and reruns only the state and action tokens for each of the 10 steps.</p>
+  </div>
+  <div class="figure" id="pm-sim">
+    <canvas class="pick" id="pm-cv" aria-label="Attention mask grid. Click a row to see which tokens that token attends to."></canvas>
+    <div class="readout" id="pm-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Click rows in each block. An image token's row stops at the end of the prefix. An action token's row is full: it sees the scene, the instruction, the state and every other action in the chunk, which is how one chunk stays coherent.</p>
+  <details class="work"><summary>Work it out: what the cache saves</summary><p>Say the prefix is \(P = 800\) tokens and the state plus a 50-step chunk is \(S = 51\). Without the cache, 10 steps process \(10(P + S) = 8{,}510\) tokens. With it, \(P + 10S = 1{,}310\). That's 6.5 times fewer, and attention cost falls further because it grows faster than linearly in sequence length.</p></details>
+  <div class="prose">
+    <h3>Flow matching, π0's way</h3>
+    <p>Same idea as Unit 4: draw noise \(\epsilon\), mix it with the demo's action chunk \(a\) at a random time \(\tau\), and train the expert to predict the velocity along the line. π0 samples \(\tau\) from a Beta(1.5, 1) distribution rather than uniformly, so it trains more often at the noisy end, where predicting the right direction is hardest.</p>
+  </div>
+  <div class="note"><b>A sign to watch.</b> The tutorial and the π0 paper write the noisy action as \(\tau a + (1-\tau)\epsilon\) and the target as \(\epsilon - a\). Those don't match: along \(\tau a + (1-\tau)\epsilon\) the velocity is \(a - \epsilon\). LeRobot's π0 code flips time instead, \(x_t = t\epsilon + (1-t)a\) with target \(\epsilon - a\), and integrates from \(t = 1\) down to 0. Both are fine on their own. Mixing the two sends the arm the wrong way.</div>
+  <details class="work"><summary>Work it out: one Euler step in one dimension</summary><p>Target joint angle \(a = 20^\circ\), noise \(\epsilon = -10^\circ\). Along \(\tau a + (1-\tau)\epsilon\), at \(\tau = 0.5\) you're at \(5^\circ\). The velocity is \(a - \epsilon = 30^\circ\) per unit \(\tau\), so a step of 0.1 takes you to \(8^\circ\), towards 20°. Use \(\epsilon - a = -30^\circ\) by mistake and the step takes you to \(2^\circ\), away from it.</p></details>
+  <details class="work"><summary>Work it out: how much Beta(1.5, 1) favours the noisy end</summary><p>Its density is \(1.5\,u^{0.5}\) on \([0, 1]\), where \(u\) is the noise level, so the probability of \(u > 0.5\) is \(1 - 0.5^{1.5} = 1 - 0.354 = 0.65\). Uniform sampling would give 0.5.</p></details>
+</section>
+
+<!-- 5 -->
+<section class="lesson" id="smol" data-title="SmolVLA" data-min="14" data-ref="S5.SS4" data-sec="5.4" hidden>
+  <h2>SmolVLA: π0's design at a seventh of the size</h2>
+  <div class="prose">
+    <p>SmolVLA (Shukor et al., 2025) is LeRobot's own VLA. It keeps π0's layout, a VLM plus a flow-matching action expert, and cuts the cost in four places.</p>
+  </div>
+  <ol class="steps">
+    <li><span>A small VLM</span><div>SmolVLM-2 (SigLIP plus SmolLM2). About 450M parameters in total against π0's 3.3B.</div></li>
+    <li><span>Fewer image tokens</span><div>A 512 × 512 frame gives 32 × 32 = 1,024 patches. Pixel shuffle stacks each 4 × 4 group of neighbours into one token: 64 tokens per frame.</div></li>
+    <li><span>Half the VLM</span><div>Only the first \(L/2\) layers run, which the tutorial says effectively halves compute. The action expert reads features from the middle of the VLM, not its last layer.</div></li>
+    <li><span>A narrow expert</span><div>About 100M parameters, with width \(0.75\times\) the VLM's. Its layers alternate: cross-attention to the VLM features, then self-attention among the actions with a causal mask.</div></li>
+  </ol>
+  <div class="prose">
+    <p>The tutorial reports about 40% faster inference and 6 times less memory than π0, with comparable success. (The figure caption says 7 times; the body says 6.) SmolVLA was pretrained on 20k+ trajectories from 450+ community datasets on the Hub, mostly recorded on SO-100 arms, the predecessor of yours, after a VLM rewrote their instructions and the camera views were renamed to a standard top, wrist and side.</p>
+    <p>Pixel shuffle below. Each square is one 16 × 16 patch of a 512 × 512 camera frame.</p>
+  </div>
+  <div class="figure" id="ps-sim">
+    <canvas id="ps-cv" aria-label="A 32 by 32 grid of image patches grouped into tokens by pixel shuffle."></canvas>
+    <div class="controls">
+      <div class="seg" id="ps-r" role="group" aria-label="Shuffle factor"><button type="button" data-v="1" aria-pressed="false">r = 1</button><button type="button" data-v="2" aria-pressed="false">r = 2</button><button type="button" data-v="4" aria-pressed="true">r = 4</button></div>
+    </div>
+    <div class="sliders">
+      <label for="ps-c"><span>cameras <b id="ps-c-v"></b></span><input type="range" id="ps-c" min="1" max="3" value="2"></label>
+    </div>
+    <div class="readout" id="ps-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Go from \(r = 1\) to \(r = 4\) with two cameras: the sequence shrinks from over 2,000 tokens to under 200, and attention, which scales with the square of the length, gets more than 100 times cheaper. Each remaining token carries 16 patches' worth of channels, so less is thrown away than the count suggests.</p>
+  <div class="prose">
+    <h3>LeRobot 0.7.0 defaults</h3>
+  </div>
+  <div class="table-wrap"><table class="nums">
+    <tr><th>setting</th><th>value</th></tr>
+    <tr><td><code>vlm_model_name</code></td><td>SmolVLM2-500M-Video-Instruct</td></tr>
+    <tr><td><code>num_vlm_layers</code></td><td>16</td></tr>
+    <tr><td><code>attention_mode</code></td><td>cross_attn, with <code>self_attn_every_n_layers</code> 2</td></tr>
+    <tr><td><code>expert_width_multiplier</code></td><td>0.75</td></tr>
+    <tr><td><code>chunk_size</code> / <code>n_action_steps</code></td><td>50 / 50</td></tr>
+    <tr><td><code>num_steps</code> (flow matching)</td><td>10</td></tr>
+    <tr><td>image size</td><td>512 × 512</td></tr>
+    <tr><td><code>tokenizer_max_length</code></td><td>48</td></tr>
+  </table></div>
+</section>
+
+<!-- 6 -->
+<section class="lesson" id="arm" data-title="On your arm" data-min="8" data-ref="S5" data-sec="5" hidden>
+  <h2>Which policy, on your arm, and when</h2>
+  <div class="table-wrap"><table class="nums">
+    <tr><th></th><th>ACT</th><th>Diffusion Policy</th><th>SmolVLA</th><th>π0</th></tr>
+    <tr><td>takes an instruction</td><td>no</td><td>no</td><td>yes</td><td>yes</td></tr>
+    <tr><td>pretrained on robot data</td><td>no</td><td>no</td><td>20k+ community trajectories</td><td>10M+ trajectories</td></tr>
+    <tr><td>size</td><td>small (ResNet-18 + transformer)</td><td>small (ResNet + conv U-Net)</td><td>~450M</td><td>~3.3B</td></tr>
+    <tr><td>chunk (default)</td><td>100</td><td>64 planned, 32 run</td><td>50</td><td>50</td></tr>
+    <tr><td>network passes per chunk</td><td>1</td><td>100 (DDPM default)</td><td>10</td><td>10</td></tr>
+    <tr><td>where it trains</td><td>your laptop or a free GPU</td><td>a GPU</td><td>a GPU</td><td>a big GPU</td></tr>
+  </table></div>
+  <div class="prose">
+    <p>The order for you: ACT on your 50 demos by 20 Dec, because it's the fastest to train and the easiest to debug. Then fine-tune SmolVLA from <code>lerobot/smolvla_base</code> on the same dataset. That comparison is a good blog post in itself: same demos, same arm, one policy that has seen 20k other SO-arm trajectories and one that hasn't.</p>
+    <p>What a VLA adds is a single policy that takes "put the red block in the bin" and "put the blue block in the bin" as different instructions. That's only worth it once you record more than one task, so plan your second dataset with two or three instructions if you want to test it.</p>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section class="lesson" id="quiz" data-title="Quiz" hidden>
+  <h2>Unit 5 quiz</h2>
+  <p class="note">Nine questions.</p>
+  <div id="u5-quiz"></div>
+</section>
+
+</main>
+</div>
+
+<script src="course.js"></script>
+<script src="unit-5.js"></script>
+</body>
+</html>

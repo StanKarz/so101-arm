@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unit 2 · Classical Robotics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="course.css">
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-unit="u2">
+
+<header class="topbar">
+  <a class="back" id="hub-link" href="../index.html#course">← Study hub</a>
+  <nav class="units" id="unit-nav" aria-label="Units"></nav>
+  <div class="meter"><div class="meter-bar"><span id="u-fill"></span></div><span class="meter-text" id="u-text"></span></div>
+</header>
+
+<div class="shell">
+<aside class="side">
+  <div class="unit-head">
+    <div class="eyebrow">Unit 2 · tutorial §2</div>
+    <h1>Classical robotics, the maths</h1>
+    <p>Forward and inverse kinematics on the tutorial's two-joint arm, with every step of the Jacobian and the pseudoinverse worked in numbers. About 75 minutes.</p>
+  </div>
+  <nav aria-label="Lessons"><ol id="lesson-list"></ol></nav>
+</aside>
+
+<main>
+
+<!-- 1 -->
+<section class="lesson" id="fk" data-title="Where the hand is" data-min="8" data-ref="S2.SS3" data-sec="2.3">
+  <h2>Where the hand is</h2>
+  <div class="prose">
+    <p>The tutorial locks shoulder_pan, wrist_flex and wrist_roll on the SO-100, which leaves two joints moving the arm in a vertical plane: shoulder_lift, angle \(\theta_1\), and elbow_flex, angle \(\theta_2\). Both links have length \(l\). This unit uses \(l = 12\) cm so every number can be checked by hand.</p>
+    <p>Forward kinematics answers one question: given the joint angles, where is the hand? Build it in two hops.</p>
+  </div>
+  <ol class="steps">
+    <li><span>Hop 1: the upper arm points at \(\theta_1\) from the table, so the elbow is</span><div>\[ e = l\begin{pmatrix}\cos\theta_1\\ \sin\theta_1\end{pmatrix} \]</div></li>
+    <li><span>elbow_flex measures from the upper arm, not from the table, so the forearm points at</span><div>\[ \theta_1 + \theta_2 \]</div></li>
+    <li><span>Hop 2: add the forearm to the elbow</span><div>\[ p(q) = \begin{pmatrix} l\cos\theta_1 + l\cos(\theta_1+\theta_2)\\ l\sin\theta_1 + l\sin(\theta_1+\theta_2)\end{pmatrix} \]</div></li>
+    <li><span>Every reachable point is within \(2l\) of the shoulder</span><div>\[ \|p(q)\|_2 \le 2l = 24\ \text{cm} \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>Worked once, at \(\theta_1 = 30°\), \(\theta_2 = 60°\). This pose comes back in every lesson.</p>
+  </div>
+  <div class="table-wrap"><table class="nums">
+    <tr><th>step</th><th>x (cm)</th><th>y (cm)</th></tr>
+    <tr><td>elbow, \(12(\cos 30°, \sin 30°)\)</td><td>10.39</td><td>6.00</td></tr>
+    <tr><td>forearm at \(30° + 60° = 90°\), \(12(\cos 90°, \sin 90°)\)</td><td>0.00</td><td>12.00</td></tr>
+    <tr><td>hand = elbow + forearm</td><td>10.39</td><td>18.00</td></tr>
+  </table></div>
+  <div class="figure" id="fk-sim">
+    <canvas id="fk-cv" aria-label="Two-link arm in the vertical plane. The sliders set the joint angles."></canvas>
+    <div class="sliders">
+      <label for="fk-t1"><span>shoulder_lift \(\theta_1\) <b id="fk-t1-v"></b></span><input type="range" id="fk-t1" min="-180" max="180" value="30"></label>
+      <label for="fk-t2"><span>elbow_flex \(\theta_2\) <b id="fk-t2-v"></b></span><input type="range" id="fk-t2" min="-180" max="180" value="60"></label>
+    </div>
+    <div class="controls">
+      <label for="fk-hops"><input type="checkbox" id="fk-hops" checked> Show the two hops and both angles</label>
+      <label for="fk-table"><input type="checkbox" id="fk-table"> Table at y = 0</label>
+    </div>
+    <div class="readout" id="fk-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Set \(\theta_2 = 0\) and sweep \(\theta_1\): the hand traces the 24 cm circle. Then turn the table on and find the poses the floor rules out. The tutorial's Figure 6b shows the same thing: \(\theta_1\) is confined to \([0, \pi]\), and how far \(\theta_2\) can bend depends on \(\theta_1\).</p>
+  <details class="work"><summary>Work it out: \(\theta_1 = 90°\), \(\theta_2 = -90°\)</summary><p>The elbow is straight up at (0, 12). The forearm points at \(90° - 90° = 0°\), along x, adding (12, 0). The hand is at (12, 12). Check it on the sliders.</p></details>
+</section>
+
+<!-- 2 -->
+<section class="lesson" id="ik" data-title="Working backwards" data-min="10" data-ref="S2.SS3" data-sec="2.3" hidden>
+  <h2>Working backwards: IK as a search</h2>
+  <div class="prose">
+    <p>Inverse kinematics asks the opposite question: which \((\theta_1, \theta_2)\) puts the hand on a target \(p^*\)? The tutorial writes it as a minimisation, its equation (1):</p>
+    <p>\[ \min_{q \in \mathcal{Q}} \|p(q) - p^*\|_2^2 \]</p>
+    <p>The squared norm is the squared distance between hand and target, \((p_x - p^*_x)^2 + (p_y - p^*_y)^2\). It is zero exactly when the hand is on the target. \(\mathcal{Q}\) is the set of allowed joint angles, which is where the table and obstacles come in.</p>
+    <p>Picture the search. Every pair \((\theta_1, \theta_2)\) is one point in a square, 360° by 360°. Colour each point by how far that pose leaves the hand from the target, and IK becomes finding the greenest point. The right panel below is that square.</p>
+  </div>
+  <div class="figure" id="ik-sim">
+    <div class="two-up">
+      <div><div class="fig-cap">Workspace: click or drag to move the target</div><canvas class="pick" id="ik-arm" aria-label="Arm workspace. Click to place the target."></canvas></div>
+      <div><div class="fig-cap">Joint space: distance² to the target. Click to pick a pose</div><canvas class="pick" id="ik-map" aria-label="Loss over all joint angle pairs. Click to set the arm's pose."></canvas></div>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="ik-go">Roll downhill</button>
+      <button type="button" id="ik-rand">Random start</button>
+      <label for="ik-table"><input type="checkbox" id="ik-table"> Table at y = 0</label>
+    </div>
+    <div class="readout" id="ik-out"></div>
+  </div>
+  <div class="prose">
+    <p>Three things to see in it.</p>
+    <ul>
+      <li><b>Two green valleys, two answers.</b> Almost every reachable target has an elbow-up and an elbow-down solution. Rolling downhill ends in whichever valley the start was nearer.</li>
+      <li><b>Constraints delete answers.</b> With the table on, the hatched region is every pose that puts the elbow or hand below y = 0. Often one of the two answers falls inside it.</li>
+      <li><b>Out of reach, nothing is zero.</b> Drag the target past 24 cm. The best pose is the arm pointing straight at it, and the leftover distance is as close as it gets. Keep this case in mind for lesson 5.</li>
+    </ul>
+    <p>"Roll downhill" is gradient descent. The slope it follows is \(2J^\top(p(q) - p^*)\), where \(J\) is the Jacobian. Lesson 3 is about that matrix.</p>
+  </div>
+  <details class="work"><summary>Work it out: why does the straight arm lose one of the two answers?</summary><p>With \(\theta_2 = 0\) the hand is exactly 24 cm away, the edge of the reachable disc. Elbow-up and elbow-down are mirror images across the line from shoulder to target, and at full stretch they meet in a single pose. Drag the target to the circle's edge and watch the two green valleys merge.</p></details>
+</section>
+
+<!-- 3 -->
+<section class="lesson" id="jac" data-title="The Jacobian" data-min="14" data-ref="S2.SS3" data-sec="2.3" hidden>
+  <h2>The Jacobian, one column at a time</h2>
+  <div class="prose">
+    <p>A simpler question than IK: if I turn the joints a little, which way does the hand move? For small turns the answer is a straight-line step, and the Jacobian is the table of those steps.</p>
+    <p>\[ J(q) = \frac{\partial p(q)}{\partial q} = \begin{pmatrix} \partial p_x/\partial\theta_1 & \partial p_x/\partial\theta_2 \\ \partial p_y/\partial\theta_1 & \partial p_y/\partial\theta_2 \end{pmatrix} \]</p>
+    <p>Rows are hand coordinates (x, y). Columns are joints. So column 1 is "how the hand moves per radian of shoulder, elbow held still", and column 2 is the same for the elbow.</p>
+  </div>
+  <ol class="steps">
+    <li><span>Column 1: \(\theta_1\) appears in both terms of \(p\), so both change. The derivative of \(\cos\) is \(-\sin\), of \(\sin\) is \(\cos\)</span><div>\[ \frac{\partial p}{\partial \theta_1} = \begin{pmatrix} -l\sin\theta_1 - l\sin(\theta_1+\theta_2) \\ \phantom{-}l\cos\theta_1 + l\cos(\theta_1+\theta_2)\end{pmatrix} \]</div></li>
+    <li><span>Column 2: \(\theta_2\) only appears in the forearm term</span><div>\[ \frac{\partial p}{\partial \theta_2} = \begin{pmatrix} -l\sin(\theta_1+\theta_2) \\ \phantom{-}l\cos(\theta_1+\theta_2)\end{pmatrix} \]</div></li>
+    <li><span>At (30°, 60°), \(l = 12\): plug in \(\sin 30° = 0.5\), \(\cos 30° = 0.866\), \(\sin 90° = 1\), \(\cos 90° = 0\)</span><div>\[ J = \begin{pmatrix} -18.00 & -12.00 \\ 10.39 & 0.00 \end{pmatrix}\ \text{cm/rad} \]</div></li>
+    <li><span>Per degree instead of per radian, divide by 57.3</span><div>\[ \begin{pmatrix} -0.314 & -0.209 \\ 0.181 & 0.000 \end{pmatrix}\ \text{cm/°} \]</div></li>
+  </ol>
+  <div class="key">Read the first column as: turn the shoulder 1° and the hand moves <b>3.1 mm left and 1.8 mm up</b>. Turn the elbow 1° and it moves <b>2.1 mm left</b>.</div>
+  <div class="prose">
+    <h3>Two shortcuts that make it stick</h3>
+    <p><b>Geometry.</b> A joint spins everything beyond it around its own axis. A point spinning around a centre moves at right angles to the line from that centre, at a speed proportional to its distance. So column \(j\) is the arrow from joint \(j\) to the hand, rotated 90° anticlockwise. Check column 1: the hand is \(\sqrt{10.39^2 + 18^2} = 20.78\) cm from the shoulder, and \(\|(-18, 10.39)\| = 20.78\). Column 2 has length 12, the forearm.</p>
+    <p><b>Matrix times vector is a weighted sum of columns.</b> The chain rule gives \(\dot p = J(q)\,\dot q\), and</p>
+    <p>\[ J\dot q = \dot\theta_1 \begin{pmatrix} -18.00 \\ 10.39 \end{pmatrix} + \dot\theta_2 \begin{pmatrix} -12.00 \\ 0.00 \end{pmatrix} \]</p>
+    <p>Every hand velocity is some mix of the two column arrows. When the two arrows point the same way, mixing them can't reach the sideways directions. That happens when \(\det J = l^2 \sin\theta_2 = 0\): arm straight (\(\theta_2 = 0\)) or folded back (\(\theta_2 = 180°\)). At our pose \(\det J = 144 \times 0.866 = 124.7\ \text{cm}^2\).</p>
+  </div>
+  <div class="figure" id="jac-sim">
+    <canvas id="jac-cv" aria-label="Arm with the two Jacobian columns drawn as arrows at the hand, and their weighted sum."></canvas>
+    <div class="sliders">
+      <label for="jac-t1"><span>\(\theta_1\) <b id="jac-t1-v"></b></span><input type="range" id="jac-t1" min="-180" max="180" value="30"></label>
+      <label for="jac-t2"><span>\(\theta_2\) <b id="jac-t2-v"></b></span><input type="range" id="jac-t2" min="-180" max="180" value="60"></label>
+      <label for="jac-d1"><span>shoulder speed \(\dot\theta_1\) <b id="jac-d1-v"></b></span><input type="range" id="jac-d1" min="-30" max="30" value="20"></label>
+      <label for="jac-d2"><span>elbow speed \(\dot\theta_2\) <b id="jac-d2-v"></b></span><input type="range" id="jac-d2" min="-30" max="30" value="0"></label>
+    </div>
+    <div class="controls">
+      <label for="jac-why"><input type="checkbox" id="jac-why" checked> Show joint-to-hand lines</label>
+      <button type="button" id="jac-run">Run for 1 s</button>
+    </div>
+    <div class="readout" id="jac-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Set the elbow speed to 0: the hand's arrow lies exactly on column 1. Then press "Run for 1 s" at 30°/s and at 5°/s. The real path curves away from the straight arrow, and the gap shrinks fast as the step gets smaller. The Jacobian is exact only for small steps, which is why a controller recomputes it every tick.</p>
+  <details class="work"><summary>Work it out: the arm straight out, \(\theta_1 = \theta_2 = 0\)</summary><p>Column 1 is \((-0 - 0,\ 12 + 12) = (0, 24)\) and column 2 is \((0, 12)\). Both point straight up. Any mix of them is vertical, so the hand can't move along x at all, and \(\det J = 144 \sin 0 = 0\). That's a singularity.</p></details>
+</section>
+
+<!-- 4 -->
+<section class="lesson" id="inv" data-title="Joint speeds from a hand speed" data-min="10" data-ref="S2.SS3" data-sec="2.3" hidden>
+  <h2>Running it backwards: joint speeds from a hand speed</h2>
+  <div class="prose">
+    <p>Teleop in task space, the IK reel, and the tutorial's trajectory following all need the reverse: I want the hand to move at \(\dot p^*\). What joint speeds give that? Solve \(J\dot q = \dot p^*\) for \(\dot q\). With a square, non-singular \(J\), that's the inverse:</p>
+    <p>\[ \dot q = J^{-1}\dot p^* \]</p>
+  </div>
+  <ol class="steps">
+    <li><span>The 2×2 inverse recipe: swap the diagonal, negate the off-diagonal, divide by the determinant</span><div>\[ \begin{pmatrix} a & b\\ c & d\end{pmatrix}^{-1} = \frac{1}{ad - bc}\begin{pmatrix} d & -b\\ -c & a\end{pmatrix} \]</div></li>
+    <li><span>Our \(J\), with \(\det J = (-18)(0) - (-12)(10.39) = 124.7\)</span><div>\[ J^{-1} = \frac{1}{124.7}\begin{pmatrix} 0 & 12\\ -10.39 & -18\end{pmatrix} \]</div></li>
+    <li><span>Ask for the hand to rise at 1 cm/s, \(\dot p^* = (0, 1)\)</span><div>\[ \dot q = \frac{1}{124.7}\begin{pmatrix} 12\\ -18\end{pmatrix} = \begin{pmatrix} 0.0962\\ -0.1443\end{pmatrix}\ \text{rad/s} = \begin{pmatrix} 5.51\\ -8.27\end{pmatrix}\ \text{°/s} \]</div></li>
+    <li><span>Check by multiplying back: x cancels, y is 1</span><div>\[ J\dot q = \begin{pmatrix} -18(0.0962) - 12(-0.1443)\\ 10.39(0.0962)\end{pmatrix} = \begin{pmatrix} 0.00\\ 1.00\end{pmatrix} \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>Raise the shoulder a little and close the elbow faster: the hand goes straight up. Now the danger. The answer is divided by \(\det J\). At \(\theta_2 = 5°\), \(\det J = 144 \sin 5° = 12.6\), ten times smaller than at 60°, so most requests need about ten times the joint speed. At \(\theta_2 = 0\) there's no answer at all for motions along the arm.</p>
+    <p>A controller turns joint speeds into joint positions one tick at a time, the tutorial's update \(q_{t+1} = q_t + \Delta t\,\dot q_t\). At 30 Hz, \(\Delta t = 33\) ms.</p>
+  </div>
+  <div class="figure" id="inv-sim">
+    <div class="two-up">
+      <div><div class="fig-cap">Arm and the requested hand velocity</div><canvas id="inv-cv" aria-label="Arm with the requested hand velocity arrow."></canvas></div>
+      <div><div class="fig-cap">Joint speed needed for 1 cm/s, as \(\theta_2\) varies</div><canvas id="inv-plot" aria-label="Required joint speed against elbow angle, log scale."></canvas></div>
+    </div>
+    <div class="sliders">
+      <label for="inv-t1"><span>\(\theta_1\) <b id="inv-t1-v"></b></span><input type="range" id="inv-t1" min="-180" max="180" value="30"></label>
+      <label for="inv-t2"><span>\(\theta_2\) <b id="inv-t2-v"></b></span><input type="range" id="inv-t2" min="-180" max="180" value="60"></label>
+      <label for="inv-dir"><span>hand direction <b id="inv-dir-v"></b></span><input type="range" id="inv-dir" min="0" max="355" step="5" value="90"></label>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="inv-run">Trace a straight line</button>
+      <button type="button" id="inv-reset">Reset pose</button>
+    </div>
+    <div class="readout" id="inv-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Trace straight up from (30°, 60°). The hand follows the line until the arm nears full stretch, where the joint speeds hit the sim's 180°/s cap and the hand stalls at the edge of its reach. Then set the direction to point along the arm (from shoulder to hand) with \(\theta_2\) near 0 and watch the right panel spike.</p>
+</section>
+
+<!-- 5 -->
+<section class="lesson" id="pinv" data-title="The pseudoinverse" data-min="16" data-ref="S2.SS3" data-sec="2.3" hidden>
+  <h2>The pseudoinverse: the best answer when there isn't exactly one</h2>
+  <div class="prose">
+    <p>\(J^{-1}\) only exists when \(J\) is square and non-singular. Real arms break both conditions. Unlock wrist_flex and three joints now position a 2-D hand: \(J\) is 2×3, with infinitely many answers. Near a singularity there may be none. The tutorial's equation (2) handles every case by asking for the best fit:</p>
+    <p>\[ \dot q = \arg\min_{\nu}\ \|J(q)\,\nu - \dot p^*\|_2^2 \qquad\Longrightarrow\qquad \dot q = J(q)^+\,\dot p^* \]</p>
+    <p>\(J^+\) is the Moore-Penrose pseudoinverse. The tutorial names it without defining it. Here is what it does, in one sentence:</p>
+  </div>
+  <div class="key"><b>Exact if possible. If many answers, the shortest. If none, the closest.</b></div>
+  <div class="prose">
+    <h3>Many answers: pick the shortest</h3>
+    <p>Start with no robot at all. One equation, two unknowns:</p>
+    <p>\[ x + y = 2 \qquad\text{that is}\qquad \underbrace{\begin{pmatrix} 1 & 1\end{pmatrix}}_{J}\begin{pmatrix} x\\ y\end{pmatrix} = 2 \]</p>
+    <p>(2, 0), (0, 2), (1, 1), (3, −1) all work. They form a line. The pseudoinverse returns the point on that line nearest the origin, (1, 1), length 1.41. (2, 0) has length 2. Grow a circle from the origin until it touches the line: the touching point is the answer.</p>
+  </div>
+  <div class="figure" id="pl-sim">
+    <canvas class="pick" id="pl-cv" aria-label="The solution line of one equation in two unknowns, with the shortest solution marked. Drag along the line to compare."></canvas>
+    <div class="sliders">
+      <label for="pl-a"><span>coefficient a <b id="pl-a-v"></b></span><input type="range" id="pl-a" min="-4" max="4" step="0.5" value="1"></label>
+      <label for="pl-b"><span>coefficient b <b id="pl-b-v"></b></span><input type="range" id="pl-b" min="-4" max="4" step="0.5" value="1"></label>
+      <label for="pl-c"><span>right-hand side c <b id="pl-c-v"></b></span><input type="range" id="pl-c" min="-10" max="10" step="0.5" value="2"></label>
+    </div>
+    <div class="readout" id="pl-out"></div>
+  </div>
+  <ol class="steps">
+    <li><span>For a wide \(J\) (more unknowns than equations), the shortest solution is</span><div>\[ J^+ = J^\top\left(JJ^\top\right)^{-1} \]</div></li>
+    <li><span>\(J = (1\ \ 1)\): \(JJ^\top = 1 + 1 = 2\)</span><div>\[ J^+ = \tfrac12\begin{pmatrix}1\\1\end{pmatrix},\qquad J^+\cdot 2 = \begin{pmatrix}1\\1\end{pmatrix} \]</div></li>
+    <li><span>Why \(J^\top\) appears: the shortest answer points along the equation's own coefficients, the row \((a, b)\). Anything perpendicular to that row changes nothing and only adds length. For \(x + 2y = 5\) the answer has length 2.24</span><div>\[ J^+ = \tfrac15\begin{pmatrix}1\\2\end{pmatrix},\quad q^+ = \begin{pmatrix}1\\2\end{pmatrix} \]</div></li>
+  </ol>
+  <div class="prose">
+    <h3>No answer: pick the closest</h3>
+    <p>Now ask one unknown to satisfy two equations, \(q = 1\) and \(q = 3\). No \(q\) does both. For a tall \(J\) the pseudoinverse is</p>
+    <p>\[ J^+ = \left(J^\top J\right)^{-1}J^\top,\qquad J = \begin{pmatrix}1\\1\end{pmatrix},\ \ J^+ = \tfrac12\begin{pmatrix}1 & 1\end{pmatrix},\ \ q = \tfrac12(1 + 3) = 2 \]</p>
+    <p>It answers 2, the value with the least squared error. You've used this formula for years: it is ordinary least squares, \(\hat\beta = (X^\top X)^{-1}X^\top y\). Linear regression is a pseudoinverse. And for a square, invertible \(J\), both formulas reduce to \(J^{-1}\).</p>
+    <h3>Back to the arm: three joints, a 2-D hand</h3>
+    <p>With wrist_flex unlocked, the hand is a third link, and \(J\) is 2×3. There's a direction of joint motion that moves the joints but leaves the hand still: the null space. Folding the elbow while the shoulder and wrist compensate is one such motion. \(J^+\) returns the joint speeds with none of it, so the joints move as little as possible for the hand motion you asked for.</p>
+  </div>
+  <div class="figure" id="pa-sim">
+    <canvas id="pa-cv" aria-label="Three-link arm. Joint speeds from the pseudoinverse plus an adjustable amount of null-space motion."></canvas>
+    <div class="sliders">
+      <label for="pa-k"><span>add null-space motion <b id="pa-k-v"></b></span><input type="range" id="pa-k" min="-40" max="40" value="0"></label>
+      <label for="pa-dir"><span>requested hand direction <b id="pa-dir-v"></b></span><input type="range" id="pa-dir" min="0" max="355" step="5" value="0"></label>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="pa-play">Move only in the null space</button>
+    </div>
+    <div class="readout" id="pa-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Slide the null-space amount. The hand's arrow doesn't change, but the joint-speed total does, and it's smallest at 0, the pseudoinverse's pick. Then press the button: the arm folds and unfolds while the hand stays where it is.</p>
+  <details class="work"><summary>Work it out: \(3x + 4y = 10\)</summary><p>\(JJ^\top = 9 + 16 = 25\), so \(J^+ = \tfrac{1}{25}(3, 4)^\top\) and \(q^+ = \tfrac{10}{25}(3, 4) = (1.2, 1.6)\), length 2. Check: \(3(1.2) + 4(1.6) = 10\). Set a = 3, b = 4, c = 10 on the sliders to check it, and a = 1, b = 2, c = 5 for the worked case above.</p></details>
+</section>
+
+<!-- 6 -->
+<section class="lesson" id="loop" data-title="Closing the loop" data-min="12" data-ref="S2.SS3.SSS1" data-sec="2.3.1" hidden>
+  <h2>Closing the loop</h2>
+  <div class="prose">
+    <p>Integrating \(\dot q = J^+\dot p^*\) tick after tick is open loop: the controller never checks where the hand actually is. Any error stays and adds up: servos that turn a little slower than commanded, the straight-line step from lesson 3, a bump. The tutorial's fix measures the error \(\Delta p = p^* - p(q)\) each tick and adds a correction:</p>
+    <p>\[ \dot q = J(q)^+\left(\dot p^* + k_p\,\Delta p\right) \]</p>
+    <p>\(k_p\) has units of 1/s. With \(k_p = 10\ \text{s}^{-1}\), a 1 cm error asks for an extra 1 cm × 10/s = 10 cm/s towards the target.</p>
+  </div>
+  <ol class="steps">
+    <li><span>One tick later the hand has moved by about \(J\Delta q = \Delta t\,k_p\Delta p\) towards a still target, so the error is multiplied by</span><div>\[ \Delta p_{t+1} \approx \left(1 - k_p\Delta t\right)\Delta p_t \]</div></li>
+    <li><span>At 30 Hz, \(\Delta t = 1/30\) s</span><div>\[ \begin{aligned} k_p = 10 &: \quad \times\,0.67 \\ k_p = 45 &: \quad \times\,(-0.5) \\ k_p = 70 &: \quad \times\,(-1.33) \end{aligned} \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>Factor between 0 and 1: smooth approach. Between −1 and 0: the error flips sign every tick, overshoot and ringing. Beyond −1, so \(k_p > 2/\Delta t = 60\ \text{s}^{-1}\): it grows and the arm shakes itself apart. A faster control loop allows a stiffer gain.</p>
+    <p>One more piece for singularities. Near them \(J^+\) asks for huge joint speeds. Damped least squares adds \(\lambda^2\) inside the inverse, \(J^\top(JJ^\top + \lambda^2 I)^{-1}\), which caps the speeds at the cost of a little tracking error. It's what the IK reel's solver and your twin project would use.</p>
+  </div>
+  <div class="figure" id="lp-sim">
+    <div class="two-up">
+      <div><div class="fig-cap">Hand chasing a target round a 5 cm circle</div><canvas id="lp-cv" aria-label="Arm tracking a moving target."></canvas></div>
+      <div><div class="fig-cap">Tracking error, last 6 s (cm)</div><canvas id="lp-plot" aria-label="Tracking error over time."></canvas></div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="lp-mode" role="group" aria-label="Controller"><button type="button" data-v="open" aria-pressed="false">Open loop</button><button type="button" data-v="fb" aria-pressed="true">Feedback</button></div>
+      <div class="seg" id="lp-tgt" role="group" aria-label="Target"><button type="button" data-v="move" aria-pressed="true">Moving</button><button type="button" data-v="still" aria-pressed="false">Still</button></div>
+      <button type="button" id="lp-bump">Bump the arm</button>
+    </div>
+    <div class="sliders">
+      <label for="lp-kp"><span>gain \(k_p\) <b id="lp-kp-v"></b></span><input type="range" id="lp-kp" min="0" max="80" value="10"></label>
+      <label for="lp-err"><span>servos deliver <b id="lp-err-v"></b></span><input type="range" id="lp-err" min="-20" max="20" value="-8"></label>
+    </div>
+    <div class="readout" id="lp-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Open loop with servos at 92% of the commanded speed: the hand falls behind, drifts off the circle and never comes back. The dashed arm is where the controller thinks the arm is. Switch to feedback: it locks on. Bump the arm in both modes. Then set the target still and push \(k_p\) to 45 and to 65.</p>
+  <div class="prose">
+    <p>The tutorial ends §2.3.1 with the catch. Gains are tuned by hand, and contact makes the dynamics switch abruptly, so the Jacobian you linearised around stops describing the system the moment the gripper touches something. Controllers stay conservative.</p>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="lesson" id="limits" data-title="Where the maths stops" data-min="5" data-ref="S2.SS4" data-sec="2.4" hidden>
+  <h2>Where the maths stops</h2>
+  <div class="prose">
+    <p>Everything so far assumed a model you can write down. The tutorial's Figure 8 lists four reasons that approach stalls, and each one has a version on your bench.</p>
+    <ol>
+      <li><b>Integration.</b> Sensing, planning, IK and control are separate modules chained in sequence, and an error in one passes to the next. Your camera detection feeding an IK target feeding a P-controller is that chain.</li>
+      <li><b>Scaling.</b> Each new task or sensor needs its own pipeline. A pick, a push and a pour are three engineering jobs.</li>
+      <li><b>Simplified physics.</b> Contact, friction and deformation are approximations. Their example is friction at the gripper, exactly what your PLA jaws do on a block.</li>
+      <li><b>Data.</b> These methods can't use the growing pool of robot recordings, such as the 50 demos you're about to record.</li>
+    </ol>
+    <p>The rest of the tutorial learns the controller from data instead: Unit 3 by trial and error, Unit 4 by imitation. The kinematics here doesn't go away. It's how LeRobot's <code>RobotKinematics</code> turns end-effector targets into joint targets, and it's the IK you'll write for the MuJoCo twin.</p>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section class="lesson" id="quiz" data-title="Quiz" hidden>
+  <h2>Unit 2 quiz</h2>
+  <p class="note">Nine questions. Work the numeric ones on paper before you pick.</p>
+  <div id="u2-quiz"></div>
+</section>
+
+</main>
+</div>
+
+<script src="course.js"></script>
+<script src="unit-2.js"></script>
+</body>
+</html>

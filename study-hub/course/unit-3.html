@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unit 3 · Robot RL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="course.css">
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-unit="u3">
+
+<header class="topbar">
+  <a class="back" id="hub-link" href="../index.html#course">← Study hub</a>
+  <nav class="units" id="unit-nav" aria-label="Units"></nav>
+  <div class="meter"><div class="meter-bar"><span id="u-fill"></span></div><span class="meter-text" id="u-text"></span></div>
+</header>
+
+<div class="shell">
+<aside class="side">
+  <div class="unit-head">
+    <div class="eyebrow">Unit 3 · tutorial §3</div>
+    <h1>Robot reinforcement learning</h1>
+    <p>Returns, values and the Bellman equation on a table-top gridworld, then SAC, domain randomisation and HIL-SERL. Not on the path to 20 Dec. About 80 minutes.</p>
+  </div>
+  <nav aria-label="Lessons"><ol id="lesson-list"></ol></nav>
+</aside>
+
+<main>
+
+<!-- 1 -->
+<section class="lesson" id="mdp" data-title="The problem, on your arm" data-min="10" data-ref="S3.SS1" data-sec="3.1">
+  <h2>The RL problem, written for your arm</h2>
+  <div class="prose">
+    <p>Imitation learning copies actions. Reinforcement learning only gets a score and has to find the actions itself. The tutorial frames the problem as a Markov decision process, a tuple of seven things. Here's each one for a pick on the SO-101.</p>
+  </div>
+  <div class="table-wrap"><table class="nums">
+    <tr><th>symbol</th><th>name</th><th>on your bench</th></tr>
+    <tr><td>\(\mathcal{S}\)</td><td>states</td><td>six joint angles plus the wrist and front camera images</td></tr>
+    <tr><td>\(\mathcal{A}\)</td><td>actions</td><td>six joint targets sent each tick</td></tr>
+    <tr><td>\(\mathcal{D}\)</td><td>dynamics</td><td>physics: what the servos, the block and the table do next. Unknown, only sampled</td></tr>
+    <tr><td>\(r\)</td><td>reward</td><td>+1 when the block is in the bin, maybe a small cost per step</td></tr>
+    <tr><td>\(\gamma\)</td><td>discount</td><td>how much a reward next second counts against one now</td></tr>
+    <tr><td>\(\rho\)</td><td>initial states</td><td>where the block and the arm start each episode</td></tr>
+    <tr><td>\(T\)</td><td>horizon</td><td>episode length, e.g. 20 s = 600 ticks</td></tr>
+  </table></div>
+  <div class="prose">
+    <p>An episode is a trajectory \(\tau = (s_0, a_0, r_0, s_1, a_1, r_1, \dots)\). The Markov property says the next state depends only on the current state and action, not on the history:</p>
+    <p>\[ \mathbb{P}(s_{t+1}\mid s_t, a_t, s_{t-1}, a_{t-1}, \dots) = \mathbb{P}(s_{t+1}\mid s_t, a_t) \]</p>
+    <p>On a real arm that's an approximation. One camera frame doesn't show velocity, and a servo's temperature changes how it moves. Policies cope by stacking a couple of frames, which is why Diffusion Policy takes <code>n_obs_steps = 2</code>.</p>
+    <p>The goal is a policy \(\pi_\theta(a\mid s)\) that maximises expected return, \(J(\pi_\theta) = \mathbb{E}_{\tau\sim\pi_\theta}[G(\tau)]\). The next lesson is what \(G\) is.</p>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="lesson" id="ret" data-title="Return and discount" data-min="8" data-ref="S3.SS1" data-sec="3.1" hidden>
+  <h2>Return, and why rewards shrink with time</h2>
+  <div class="prose">
+    <p>The return adds up the rewards of an episode, each one scaled down by how far in the future it arrives:</p>
+    <p>\[ G(\tau) = \sum_{t=0}^{T} \gamma^t\, r_t,\qquad 0 \le \gamma < 1 \]</p>
+    <p>A reward \(t\) steps away is worth \(\gamma^t\) of one now. The weights fade out over roughly \(1/(1-\gamma)\) steps, the effective horizon.</p>
+  </div>
+  <div class="table-wrap"><table class="nums">
+    <tr><th>\(\gamma\)</th><th>horizon \(1/(1-\gamma)\)</th><th>at 30 Hz</th><th>+1 at step 60 is worth</th></tr>
+    <tr><td>0.9</td><td>10 steps</td><td>0.33 s</td><td>\(0.9^{60} = 0.0018\)</td></tr>
+    <tr><td>0.99</td><td>100 steps</td><td>3.3 s</td><td>\(0.99^{60} = 0.55\)</td></tr>
+    <tr><td>0.999</td><td>1,000 steps</td><td>33 s</td><td>\(0.999^{60} = 0.94\)</td></tr>
+  </table></div>
+  <div class="figure" id="gm-sim">
+    <canvas id="gm-cv" aria-label="Discount weights over the episode, with the reward the agent receives."></canvas>
+    <div class="sliders">
+      <label for="gm-g"><span>\(\gamma\) <b id="gm-g-v"></b></span><input type="range" id="gm-g" min="20" max="120" value="40"></label>
+      <label for="gm-k"><span>block lands in the bin at step <b id="gm-k-v"></b></span><input type="range" id="gm-k" min="10" max="590" step="10" value="60"></label>
+      <label for="gm-c"><span>cost per step <b id="gm-c-v"></b></span><input type="range" id="gm-c" min="0" max="20" value="0"></label>
+    </div>
+    <div class="readout" id="gm-out"></div>
+  </div>
+  <p class="try"><b>Try</b>With \(\gamma = 0.9\) a success 2 s away is invisible to the agent, so it has nothing to learn from. Push \(\gamma\) up until the bar at the success step is clearly above zero. Add a cost per step and watch a slow success become worth less than a fast one.</p>
+</section>
+
+<!-- 3 -->
+<section class="lesson" id="val" data-title="Values and Bellman" data-min="16" data-ref="S3.SS1" data-sec="3.1" hidden>
+  <h2>Values, and the Bellman equation on a table top</h2>
+  <div class="prose">
+    <p>Two functions answer "how good is this?", and everything in RL is built from them.</p>
+  </div>
+  <ol class="steps">
+    <li><span>State value: the expected return from \(s\), following \(\pi\)</span><div>\[ V_\pi(s) = \mathbb{E}_{\tau\sim\pi}\big[G(\tau)\mid s_0 = s\big] \]</div></li>
+    <li><span>Action value: take \(a\) first, then follow \(\pi\)</span><div>\[ Q_\pi(s, a) = \mathbb{E}_{s'}\big[r + \gamma V_\pi(s')\big] \]</div></li>
+    <li><span>They're two views of the same thing: \(V\) is \(Q\) averaged over the policy's own actions</span><div>\[ V_\pi(s) = \mathbb{E}_{a\sim\pi(\cdot\mid s)}\big[Q_\pi(s, a)\big] \]</div></li>
+    <li><span>For the best policy, average becomes max. This is the Bellman optimality equation</span><div>\[ Q^*(s, a) = \mathbb{E}_{s'}\Big[r + \gamma\max_{a'} Q^*(s', a')\Big] \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>The last line defines \(Q^*\) in terms of itself, so you can solve it by repeating it: start with all values at 0 and apply the right-hand side everywhere. Each sweep lets value travel one cell further from the reward. That's value iteration.</p>
+    <p>Below, the table is a 7 × 5 grid. The block is worth +1, knocking the cup over −1, and the gripper moves one cell per step. "Slip" is the chance a move goes sideways instead, standing in for servo error.</p>
+  </div>
+  <div class="figure" id="gw-sim">
+    <canvas class="pick" id="gw-cv" aria-label="Gridworld with value of each cell and the greedy action. Click a cell to add or remove a cup."></canvas>
+    <div class="controls">
+      <button type="button" class="primary" id="gw-step">One sweep</button>
+      <button type="button" id="gw-run">Run to convergence</button>
+      <button type="button" id="gw-reset">Reset values</button>
+      <span class="lbl">Click a cell to add or remove a cup</span>
+    </div>
+    <div class="sliders">
+      <label for="gw-g"><span>\(\gamma\) <b id="gw-g-v"></b></span><input type="range" id="gw-g" min="50" max="99" value="90"></label>
+      <label for="gw-s"><span>slip <b id="gw-s-v"></b></span><input type="range" id="gw-s" min="0" max="40" step="5" value="10"></label>
+    </div>
+    <div class="readout" id="gw-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Sweep one at a time from zero and watch the value spread outwards from the block. Converge, then raise slip to 0.3: the arrows next to the cup turn away from it, because a sideways slip there costs −1. Drop \(\gamma\) to 0.6 and the far corner barely knows the block exists.</p>
+  <details class="work"><summary>Work it out: one Bellman backup by hand</summary><p>No slip, \(\gamma = 0.9\), step cost 0. The cell left of the block: moving right gives \(r = +1\) and ends the episode, so \(Q = 1\). Two cells left: moving right gives \(0 + 0.9 \times 1 = 0.9\). Three cells: \(0.81\). Value falls by \(\gamma\) per step of distance.</p></details>
+</section>
+
+<!-- 4 -->
+<section class="lesson" id="algos" data-title="DQN, DDPG, SAC" data-min="14" data-ref="S3.SS1" data-sec="3.1" hidden>
+  <h2>DQN to SAC: three fixes in a row</h2>
+  <div class="prose">
+    <p>Value iteration needs the dynamics and a table of states. A camera image has no table. The algorithms the tutorial walks through each fix one problem with the last.</p>
+    <h3>DQN: learn \(Q\) with a network</h3>
+    <p>Fit \(Q_\theta\) to the Bellman target, computed with a slowly updated copy \(Q_{\theta^-}\) so the target doesn't move with every step:</p>
+    <p>\[ \mathcal{L}(\theta) = \mathbb{E}\big[(y - Q_\theta(s_t, a_t))^2\big],\qquad y = r_t + \gamma\max_{a'} Q_{\theta^-}(s_{t+1}, a') \]</p>
+    <p class="note">Reading alongside: the tutorial's equation (12) indexes the max wrongly. The max is over the next action \(a'\), evaluated at \(s_{t+1}\), as written here.</p>
+    <h3>DDPG: continuous actions</h3>
+    <p>The \(\max_{a'}\) is cheap over 4 grid moves and hopeless over six continuous joint targets. DDPG trains a second network, the actor \(\mu_\phi(s)\), to output the action that \(Q\) rates highest, and uses it in place of the max:</p>
+    <p>\[ y = r_t + \gamma\,Q_{\theta^-}\big(s_{t+1}, \mu_\phi(s_{t+1})\big),\qquad \max_\phi\ \mathbb{E}\big[Q_\theta(s, \mu_\phi(s))\big] \]</p>
+    <h3>SAC: keep exploring</h3>
+    <p>A deterministic actor stops trying new things. SAC adds the policy's entropy to the reward, with a temperature \(\alpha\):</p>
+    <p>\[ J(\pi) = \sum_t \mathbb{E}\big[r_t + \alpha\,\mathcal{H}(\pi(\cdot\mid s_t))\big] \]</p>
+    <p>The best policy for a given \(Q\) then has a closed form, a softmax over actions with temperature \(\alpha\):</p>
+    <p>\[ \pi(a\mid s) \propto \exp\big(Q(s, a)/\alpha\big) \]</p>
+    <p>That's the target of the tutorial's equation (17), which fits \(\pi\) to it by minimising a KL divergence. Below is that softmax for one state, with two good grasps along the block.</p>
+  </div>
+  <div class="figure" id="sac-sim">
+    <canvas id="sac-cv" aria-label="Q over a one-dimensional action and the SAC policy for a given temperature."></canvas>
+    <div class="sliders">
+      <label for="sac-a"><span>temperature \(\alpha\) <b id="sac-a-v"></b></span><input type="range" id="sac-a" min="0" max="100" value="45"></label>
+    </div>
+    <div class="readout" id="sac-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Low \(\alpha\): nearly all probability on the slightly better grasp, the DDPG behaviour. High \(\alpha\): almost uniform, which explores but rarely picks the best. In between, both grasps keep a share, so the agent keeps finding out which one is really better. Look at \(\alpha \approx 0.2\): the right grasp gets about as much probability as the left despite a lower peak, because more actions near it are good.</p>
+  <p class="note">Also in the tutorial's soft target, equation (16): the stray "CLOSE" is a typo, and the entropy term should use \(s_{t+1}\), the same state as the next action.</p>
+</section>
+
+<!-- 5 -->
+<section class="lesson" id="real" data-title="RL on a real robot" data-min="12" data-ref="S3.SS2" data-sec="3.2" hidden>
+  <h2>RL on a real robot, and why simulators only half help</h2>
+  <div class="prose">
+    <p>SAC on a real arm needs thousands of episodes, each one reset by hand, with a reward someone has to compute from camera images, and with exploration that can drive a servo into the table. Two escape routes, and the tutorial's verdict on each.</p>
+    <h3>Train in simulation</h3>
+    <p>Simulation gives free resets and a perfect reward, but its physics is off: friction, servo backlash, the block's mass. Domain randomisation trains across many versions of the simulator, \(\mathcal{D}_\xi\) with \(\xi\sim\Xi\) sampled at every reset, so the policy has to work for all of them and hopefully for the real one too. The catch the tutorial flags: choosing what to randomise, and how widely, is hard. Too wide and the policy over-regularises, good nowhere (Margolis et al., 2022). AutoDR and DORAEMON adapt the range during training.</p>
+    <p>A toy you can solve on paper: push the block once and let it slide to a mark 30 cm away. It stops at \(d = v_0^2/(2\mu g)\), so the right push depends on friction \(\mu\), which the simulator only guesses. Two kinds of policy: one that pushes blind, and one that taps the block first, sees how far it slides, then pushes.</p>
+  </div>
+  <div class="figure" id="dr-sim">
+    <canvas id="dr-cv" aria-label="Where the block stops against the real friction, for a policy trained on one friction value and one trained on a range."></canvas>
+    <div class="controls">
+      <div class="seg" id="dr-kind" role="group" aria-label="Policy"><button type="button" data-v="blind" aria-pressed="true">Pushes blind</button><button type="button" data-v="tap" aria-pressed="false">Taps first, then pushes</button></div>
+    </div>
+    <div class="sliders">
+      <label for="dr-w"><span>randomisation range ± <b id="dr-w-v"></b></span><input type="range" id="dr-w" min="0" max="30" value="15"></label>
+      <label for="dr-m"><span>real friction \(\mu\) <b id="dr-m-v"></b></span><input type="range" id="dr-m" min="10" max="80" value="55"></label>
+    </div>
+    <div class="readout" id="dr-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Blind first. Trained on 0.40 alone, the policy is perfect at 0.40 and poor away from it. Trained on a range it hedges: it pushes softer, because an overshoot on a slippery table costs more than an undershoot, so it's perfect nowhere. Widen the range to ±0.30 and it gets worse even at 0.40. Then switch to the tapping policy: exact inside the trained range, wrong outside it.</p>
+  <div class="key">Randomisation pays off when the policy can observe something that gives the hidden parameter away, such as the camera watching the block slow down, or a few frames of history. A blind policy can only hedge.</div>
+  <details class="work"><summary>Work it out: the randomised push</summary><p>Write the push as \(k = v_0^2/2g\), so \(d = k/\mu\). Minimising \(\mathbb{E}[(k/\mu - d^*)^2]\) over \(\mu\) gives \(k = d^*\,\mathbb{E}[1/\mu]/\mathbb{E}[1/\mu^2]\). For \(\mu\sim\mathcal{U}[a, b]\) that's \(k = d^*\,ab\ln(b/a)/(b-a)\). With \(a = 0.25\), \(b = 0.55\): \(k = 30 \times 0.1375 \times 0.788/0.30 = 10.84\), so at \(\mu = 0.4\) it stops at 27.1 cm, not 30.</p></details>
+  <div class="prose">
+    <h3>Train on the real robot, efficiently</h3>
+    <p>The other route is to make real-world RL need far fewer episodes. That's the next lesson.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="lesson" id="hil" data-title="HIL-SERL" data-min="12" data-ref="S3.SS2" data-sec="3.2" hidden>
+  <h2>HIL-SERL: RL with demos and a human on the leader arm</h2>
+  <div class="prose">
+    <p>The tutorial's real-world recipe stacks three ideas, each from a paper it cites.</p>
+    <ol>
+      <li><b>RLPD: start from demos.</b> Keep two replay buffers, your offline demos and the robot's own experience, and build every training batch half from each. LayerNorm and an ensemble of Q-networks stop the critic overestimating on actions it hasn't seen.</li>
+      <li><b>SERL: learn the reward.</b> Train an image classifier on a few hundred frames labelled "success" and "not yet", and use \(r(s) = \log c(e^+\mid s)\) as the reward. No hand-written reward code.</li>
+      <li><b>HIL: let a human take over.</b> When the policy is about to fail, you grab the leader arm and correct it. The intervention goes into both buffers, so it counts as a demo and as experience.</li>
+    </ol>
+    <p>With all three, Luo et al. (2024) report 99%+ success on real tasks after 1–2 hours of training. The tutorial shows it on an SO-100, with the leader arm used for interventions, so this is a recipe your hardware can run.</p>
+  </div>
+  <div class="figure">
+    <div class="fig-cap">The tutorial's code example, as a table: three scripts, two processes talking over queues</div>
+    <div class="table-wrap"><table class="nums" style="margin: 8px 16px 14px;">
+      <tr><th>script</th><th>does</th><th>numbers in the example</th></tr>
+      <tr><td><code>01_reward_classifier.py</code></td><td>fine-tunes the success classifier</td><td>ResNet-18, batch 16, 5 epochs</td></tr>
+      <tr><td><code>02_actor.py</code></td><td>runs the policy on the arm, sends transitions, takes interventions</td><td>5 episodes of 20 steps, one action per step (no chunks)</td></tr>
+      <tr><td><code>03_learner.py</code></td><td>trains SAC on the mixed buffers, sends weights back</td><td>lr 3e-4, batch 32, half offline and half online</td></tr>
+    </table></div>
+  </div>
+  <div class="prose">
+    <h3>Where it still hurts</h3>
+    <p>The tutorial ends §3 with the limits. Simulators that are fast enough are inaccurate, and accurate ones are slow. Reward design is still manual, even with a classifier, because someone chooses and labels what success looks like. And actions come one per step, without the chunking that makes ACT smooth.</p>
+    <p>For you, this is a later project. ACT on 50 demos gets a working policy by 20 Dec with tools you've already set up; HIL-SERL adds a reward classifier, a learner process and an hour or two of supervised training per task. It's a strong follow-up once ACT works, because its interventions fix exactly the failures ACT will show you.</p>
+  </div>
+</section>
+
+<!-- QUIZ -->
+<section class="lesson" id="quiz" data-title="Quiz" hidden>
+  <h2>Unit 3 quiz</h2>
+  <p class="note">Eight questions.</p>
+  <div id="u3-quiz"></div>
+</section>
+
+</main>
+</div>
+
+<script src="course.js"></script>
+<script src="unit-3.js"></script>
+</body>
+</html>

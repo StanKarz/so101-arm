@@ -1,6 +1,8 @@
 # Study hub
 
-One page for working through the SO-101 bench and the theory behind it: a catch-up course on classical robotics and ACT, self-test questions with hidden answers, a failure log and a glossary that quizzes you. The sims run in the browser: a 3D arm built from the official URDF, a servo-bus fault finder, the motor's register map, a one-joint teleop loop, wrist and scene camera views, and ACT's tensor shapes on this rig's camera modes.
+One page for working through the SO-101 bench and the theory behind it: the bench story with self-test questions, a failure log and a glossary that quizzes you. The sims run in the browser: a 3D arm built from the official URDF, a servo-bus fault finder, a one-joint teleop loop, and ACT's tensor shapes on this rig's camera modes. Sections fold, and the page remembers which ones you closed.
+
+`course/` turns §2–5 of [Robot Learning: A Tutorial](https://arxiv.org/abs/2510.12403) into four units of short lessons, each with a sim and a quiz at the end: classical robotics, robot RL, imitation learning, and VLAs. The maths is worked through with numbers rather than left as notation. Progress is stored in the browser and shown on the hub's Course cards.
 
 Written with Claude from my bench notes and measurements.
 

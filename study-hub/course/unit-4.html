@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unit 4 · Imitation Learning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="course.css">
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},options:{enableMenu:false}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-unit="u4">
+
+<header class="topbar">
+  <a class="back" id="hub-link" href="../index.html#course">← Study hub</a>
+  <nav class="units" id="unit-nav" aria-label="Units"></nav>
+  <div class="meter"><div class="meter-bar"><span id="u-fill"></span></div><span class="meter-text" id="u-text"></span></div>
+</header>
+
+<div class="shell">
+<aside class="side">
+  <div class="unit-head">
+    <div class="eyebrow">Unit 4 · tutorial §4</div>
+    <h1>Imitation learning</h1>
+    <p>From copying the teleoperator to ACT and Diffusion Policy, with the generative maths in 1-D examples you can watch. Pairs with Day 2. About 110 minutes.</p>
+  </div>
+  <nav aria-label="Lessons"><ol id="lesson-list"></ol></nav>
+</aside>
+
+<main>
+
+<!-- 1 -->
+<section class="lesson" id="bc" data-title="Copying the teleoperator" data-min="10" data-ref="S4" data-sec="4">
+  <h2>Copying the teleoperator</h2>
+  <div class="prose">
+    <p>When you teleoperate, LeRobot records a pair every frame: what the follower saw and felt, \(o_t\) (joint positions plus camera images), and what you commanded, \(a_t\) (the leader's joint positions at that tick). At 30 fps a 20 s episode gives 600 pairs. Fifty episodes give 30,000.</p>
+    <p>Behavioural cloning (BC) fits a function from one to the other:</p>
+    <p>\[ \min_{f}\ \mathbb{E}_{(o_t, a_t)\sim\mathcal{D}}\ \mathcal{L}\big(a_t,\ f(o_t)\big) \]</p>
+    <p>With \(\mathcal{L}\) the squared error, this is supervised regression, the same thing you'd do with a tabular dataset. The tutorial's example dataset is <code>lerobot/svla_so101_pickplace</code>, recorded on the same arm as yours.</p>
+  </div>
+  <div class="figure" id="bc-sim">
+    <div class="fig-cap">One episode, shoulder_lift only: what you commanded and what the follower did</div>
+    <canvas id="bc-cv" aria-label="Leader command and follower position over a 20 second episode."></canvas>
+    <div class="sliders">
+      <label for="bc-t"><span>frame <b id="bc-t-v"></b></span><input type="range" id="bc-t" min="0" max="599" value="210"></label>
+    </div>
+    <div class="readout" id="bc-out"></div>
+  </div>
+  <div class="prose">
+    <p>The trace is synthetic but has the shape of a real pick. Two things in it matter for training.</p>
+    <ul>
+      <li>The action leads the observation. The follower trails the leader by a few frames, so \(a_t\) is roughly where the arm will be shortly, which is why a policy can learn "from here, go there".</li>
+      <li>Neighbouring frames are almost identical. The 600 pairs of one episode aren't 600 independent samples, which is the tutorial's point that robot data isn't i.i.d. A validation split by frame leaks; split by episode.</li>
+    </ul>
+    <p>The tutorial adds a limit you can't engineer around: BC copies the demonstrator, hesitations included, so it can't do better than you did.</p>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="lesson" id="fail" data-title="Two ways BC fails" data-min="14" data-ref="S4" data-sec="4" hidden>
+  <h2>Two ways BC fails</h2>
+  <div class="prose">
+    <h3>1. Small errors compound</h3>
+    <p>Say your demos keep the gripper on a straight line to the block. Every training pair has the arm on the line and the action "carry on". The policy never sees a state off the line, so it never learns how to get back. Give it a tiny bias \(\varepsilon\) per step and nothing pulls it back: after \(t\) steps it's \(\varepsilon t\) off, and the total error over an episode of \(T\) steps is</p>
+    <p>\[ \sum_{t=1}^{T} \varepsilon t \approx \tfrac12\,\varepsilon T^2 \]</p>
+    <p>Quadratic in the episode length, the result the tutorial cites from Ross et al. (2011). The fix lives in the data: demos that start off the line and come back teach the policy what "off" looks like.</p>
+  </div>
+  <div class="figure" id="ce-sim">
+    <div class="fig-cap">Twelve rollouts of the learned policy, seen from above. Grey band: states the demos covered</div>
+    <canvas id="ce-cv" aria-label="Rollouts drifting away from the demonstrated path."></canvas>
+    <div class="controls">
+      <div class="seg" id="ce-data" role="group" aria-label="Demos"><button type="button" data-v="line" aria-pressed="true">Demos on the line only</button><button type="button" data-v="rec" aria-pressed="false">Demos with recoveries</button></div>
+      <button type="button" id="ce-new">New rollouts</button>
+    </div>
+    <div class="sliders">
+      <label for="ce-eps"><span>bias per step \(\varepsilon\) <b id="ce-eps-v"></b></span><input type="range" id="ce-eps" min="0" max="10" value="3"></label>
+      <label for="ce-noise"><span>noise per step <b id="ce-noise-v"></b></span><input type="range" id="ce-noise" min="0" max="10" value="4"></label>
+    </div>
+    <div class="readout" id="ce-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Line-only demos: double \(\varepsilon\) and the final drift doubles, but the summed error grows with \(T^2\). Switch to recoveries: the rollouts stay in the band. For your 50 demos, this is the reason to start some from awkward poses and to fix a bad grasp mid-episode rather than restart.</p>
+  <div class="prose">
+    <h3>2. Averaging two good answers gives a bad one</h3>
+    <p>A cup sits between the gripper and the block. Half your demos go round it on the left, half on the right. Both are fine. Regression with squared error predicts the mean of the actions it saw for a given observation, and the mean of "left" and "right" is "straight through the cup". The tutorial's figure on the failure modes of BC shows the same thing.</p>
+  </div>
+  <div class="figure" id="mm-sim">
+    <canvas id="mm-cv" aria-label="Demos going left and right around an obstacle, and the path each kind of policy takes."></canvas>
+    <div class="controls">
+      <div class="seg" id="mm-kind" role="group" aria-label="Policy"><button type="button" data-v="l2" aria-pressed="true">Squared error (mean)</button><button type="button" data-v="l1" aria-pressed="false">L1 (median)</button><button type="button" data-v="gen" aria-pressed="false">Generative (sample)</button></div>
+    </div>
+    <div class="sliders">
+      <label for="mm-p"><span>demos going left <b id="mm-p-v"></b></span><input type="range" id="mm-p" min="0" max="100" step="5" value="50"></label>
+    </div>
+    <div class="readout" id="mm-out"></div>
+  </div>
+  <div class="prose">
+    <p>L1 is a half-fix worth knowing about, because ACT uses it. The median of a 70/30 split is the majority path, so L1 goes left. At exactly 50/50 any point between the paths is a median and it can still split the difference. A generative policy learns the whole distribution and samples one path from it, which is what the next three lessons build.</p>
+    <p class="note">Your Day 2 build is the 1-D version of this. Write it before you play with the sliders here.</p>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="lesson" id="vae" data-title="VAEs and the KL term" data-min="14" data-ref="S4.SS1.SSS1" data-sec="4.1.1" hidden>
+  <h2>VAEs: give the policy a dial for "which way"</h2>
+  <div class="prose">
+    <p>The fix for the cup is a hidden variable \(z\) that carries the choice. During training an encoder looks at the demo's actual action and writes down which way it went: \(z \approx -1\) for left, \(+1\) for right. The decoder learns actions given the observation and \(z\). At test time you pick a \(z\), and the decoder commits to one path.</p>
+    <p>For that to work, the codes the encoder writes during training have to look like the codes you'll pick at test time. So the encoder is pushed to keep its codes close to a fixed prior, \(\mathcal{N}(0, I)\). The loss is two terms, the tutorial's ELBO:</p>
+  </div>
+  <ol class="steps">
+    <li><span>Reconstruction: the decoder, given \(o\) and the encoder's \(z\), should reproduce the demo action</span><div>\[ \mathcal{L}^{\text{rec}} = -\,\mathbb{E}_{z\sim q_\phi(z\mid o,a)}\log p_\theta(a\mid o, z) \]</div></li>
+    <li><span>Regularisation: keep the encoder's codes near the prior</span><div>\[ \mathcal{L}^{\text{reg}} = D_{\text{KL}}\big(q_\phi(z\mid o,a)\ \|\ \mathcal{N}(0, I)\big) \]</div></li>
+    <li><span>With a Gaussian decoder of fixed variance, the reconstruction term is squared error plus a constant</span><div>\[ -\log\mathcal{N}(a;\hat a,\sigma^2) = \frac{(a-\hat a)^2}{2\sigma^2} + \tfrac12\log 2\pi\sigma^2 \]</div></li>
+  </ol>
+  <div class="prose">
+    <h3>The KL term, in numbers</h3>
+    <p>The encoder outputs a mean \(\mu\) and a spread \(\sigma\) for each latent dimension. KL measures how far \(\mathcal{N}(\mu, \sigma^2)\) is from \(\mathcal{N}(0, 1)\), and for two Gaussians it has a closed form:</p>
+    <p>\[ D_{\text{KL}} = \underbrace{\tfrac12\mu^2}_{\text{off-centre}} + \underbrace{\tfrac12\left(\sigma^2 - 1 - \ln\sigma^2\right)}_{\text{wrong width}} \]</p>
+    <p>Worked once with \(\mu = 1\), \(\sigma = 0.5\): the first term is 0.5, the second is \(\tfrac12(0.25 - 1 + 1.386) = 0.318\), total 0.818 nats. ACT's 32-dimensional latent adds one of these per dimension.</p>
+  </div>
+  <div class="figure" id="kl-sim">
+    <canvas id="kl-cv" aria-label="The prior and the encoder's Gaussian, with the KL between them."></canvas>
+    <div class="sliders">
+      <label for="kl-mu"><span>encoder mean \(\mu\) <b id="kl-mu-v"></b></span><input type="range" id="kl-mu" min="-30" max="30" value="10"></label>
+      <label for="kl-s"><span>encoder spread \(\sigma\) <b id="kl-s-v"></b></span><input type="range" id="kl-s" min="1" max="25" value="5"></label>
+    </div>
+    <div class="readout" id="kl-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Find the only setting where KL is zero. Then hold \(\mu = 0\) and shrink \(\sigma\): a very confident encoder is penalised too, because the prior you'll sample from at test time is wide.</p>
+  <div class="prose">
+    <h3>Getting gradients through a random draw</h3>
+    <p>Training samples \(z\) from the encoder, and you can't backpropagate through "pick a random number". The reparameterisation trick moves the randomness outside: draw \(\epsilon \sim \mathcal{N}(0, 1)\), then set \(z = \mu + \sigma\epsilon\). Now \(z\) is a plain function of \(\mu\) and \(\sigma\), and gradients flow into the encoder.</p>
+  </div>
+  <details class="work"><summary>Work it out: \(\mu = 0\), \(\sigma = 0.5\), and \(\mu = 2\), \(\sigma = 1\)</summary><p>First: \(0 + \tfrac12(0.25 - 1 + 1.386) = 0.318\). Second: \(\tfrac12 \cdot 4 + \tfrac12(1 - 1 - 0) = 2.0\). Moving the mean two standard deviations costs more than squeezing the width by half.</p></details>
+</section>
+
+<!-- 4 -->
+<section class="lesson" id="diff" data-title="Diffusion" data-min="16" data-ref="S4.SS1.SSS2" data-sec="4.1.2" hidden>
+  <h2>Diffusion: learn to remove noise</h2>
+  <div class="prose">
+    <p>A VAE squeezes the choice into one code. Diffusion takes another route: destroy the data with noise in small steps, then train a network to undo one step at a time. Sampling starts from pure noise and undoes all of them.</p>
+    <p>To keep it visible, the "action" here is one number, say the gripper's sideways offset at the grasp: two modes, left at −2 and right at +2, like the cup.</p>
+  </div>
+  <ol class="steps">
+    <li><span>Forward, one step: shrink a little, add a little noise. \(\beta_t\) is small, set by a schedule</span><div>\[ z_t = \sqrt{1-\beta_t}\,z_{t-1} + \sqrt{\beta_t}\,\epsilon,\quad \epsilon\sim\mathcal{N}(0,1) \]</div></li>
+    <li><span>Many steps collapse into one jump, with \(\bar\alpha_t = \prod_{s\le t}(1-\beta_s)\) falling from 1 to near 0</span><div>\[ z_t = \sqrt{\bar\alpha_t}\,z_0 + \sqrt{1-\bar\alpha_t}\,\epsilon \]</div></li>
+    <li><span>Training: noise a real action to a random \(t\), ask the network which noise was added</span><div>\[ \mathcal{L} = \mathbb{E}_{z_0, t, \epsilon}\,\big\|\epsilon - \epsilon_\theta\big(\sqrt{\bar\alpha_t}z_0 + \sqrt{1-\bar\alpha_t}\epsilon,\ t\big)\big\|^2 \]</div></li>
+    <li><span>Sampling: remove the predicted noise, then add a little fresh noise, \(\alpha_t = 1 - \beta_t\)</span><div>\[ z_{t-1} = \frac{1}{\sqrt{\alpha_t}}\Big(z_t - \frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\epsilon_\theta(z_t, t)\Big) + \sigma_t\,\epsilon \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>Numbers from the schedule below (cosine, 100 steps, LeRobot's default for Diffusion Policy): at \(t = 50\), \(\bar\alpha = 0.49\), so a clean action of +2 becomes \(0.70 \times 2 = 1.4\) plus noise of standard deviation 0.71. At \(t = 100\) the action is gone.</p>
+    <p>The sim needs no trained network. For a mixture of Gaussians the best possible \(\epsilon_\theta\) has a formula, so what you see is what a perfectly trained model would do.</p>
+  </div>
+  <div class="figure" id="df-sim">
+    <div class="fig-cap" id="df-cap"></div>
+    <canvas id="df-cv" aria-label="Sample paths through the diffusion process, with a histogram of where they end."></canvas>
+    <div class="controls">
+      <div class="seg" id="df-mode" role="group" aria-label="Process"><button type="button" data-v="fwd" aria-pressed="false">Forward: add noise</button><button type="button" data-v="ddpm" aria-pressed="true">Reverse: DDPM</button><button type="button" data-v="ddim" aria-pressed="false">Reverse: DDIM</button></div>
+      <button type="button" id="df-new">Resample</button>
+    </div>
+    <div class="sliders">
+      <label for="df-p"><span>demos going left <b id="df-p-v"></b></span><input type="range" id="df-p" min="10" max="90" step="5" value="50"></label>
+      <label for="df-k"><span>DDIM steps <b id="df-k-v"></b></span><input type="range" id="df-k" min="1" max="50" value="10"></label>
+    </div>
+    <div class="readout" id="df-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Watch the reverse paths: every path starts as noise and commits to one side about halfway down. None end at 0, the mean that squared-error regression would predict. Change the left/right split and the histogram follows. Then switch to DDIM, the deterministic sampler the tutorial mentions for 10x fewer steps, and lower its step count until the modes smear.</p>
+</section>
+
+<!-- 5 -->
+<section class="lesson" id="flow" data-title="Flow matching" data-min="12" data-ref="S4.SS1.SSS3" data-sec="4.1.3" hidden>
+  <h2>Flow matching: straight lines from noise to data</h2>
+  <div class="prose">
+    <p>Flow matching keeps diffusion's idea and simplifies the path. Pick a noise sample \(z_0\) and a real action \(z_1\), and join them with a straight line travelled at constant speed. The network learns the velocity along these lines.</p>
+  </div>
+  <ol class="steps">
+    <li><span>A point on the path at time \(t \in [0, 1]\)</span><div>\[ z_t = (1-t)\,z_0 + t\,z_1 \]</div></li>
+    <li><span>Its velocity is the same everywhere on the line</span><div>\[ \frac{dz_t}{dt} = z_1 - z_0 \]</div></li>
+    <li><span>Training: regress that velocity, with \(t\sim\mathcal{U}[0,1]\)</span><div>\[ \mathcal{L} = \mathbb{E}\,\big\|v_\theta(z_t, t) - (z_1 - z_0)\big\|^2 \]</div></li>
+    <li><span>Sampling: start at noise and take Euler steps of size \(\delta = 1/N\)</span><div>\[ z_{t+\delta} = z_t + \delta\,v_\theta(z_t, t) \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>Many training lines pass through the same point heading different ways, and the network learns their average. So the sampled paths are curved overall, but much straighter than diffusion's, which is why π0 and SmolVLA sample in 10 steps.</p>
+  </div>
+  <div class="figure" id="fm-sim">
+    <canvas id="fm-cv" aria-label="Flow matching sample paths from noise at t = 0 to data at t = 1."></canvas>
+    <div class="controls">
+      <label for="fm-pairs"><input type="checkbox" id="fm-pairs"> Show training lines instead</label>
+      <button type="button" id="fm-new">Resample</button>
+    </div>
+    <div class="sliders">
+      <label for="fm-n"><span>Euler steps \(N\) <b id="fm-n-v"></b></span><input type="range" id="fm-n" min="1" max="50" value="10"></label>
+      <label for="fm-p"><span>demos going left <b id="fm-p-v"></b></span><input type="range" id="fm-p" min="10" max="90" step="5" value="50"></label>
+    </div>
+    <div class="readout" id="fm-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Set \(N = 1\). Every sample lands on the same value, the mean. At \(t = 0\) the network only knows "noise", so its best velocity points at the average action, and one big step goes straight there: the squared-error failure from lesson 2. Raise \(N\) to 3, then 10.</p>
+  <details class="work"><summary>Work it out: why does one step land exactly on the mean?</summary><p>At \(t = 0\), \(z_0\) is independent of \(z_1\), so the best guess of \(z_1 - z_0\) given \(z_0\) is \(\mathbb{E}[z_1] - z_0\). One step of size 1 gives \(z_0 + \mathbb{E}[z_1] - z_0 = \mathbb{E}[z_1]\). With 50/50 modes at ±2 that's 0, the cup.</p></details>
+</section>
+
+<!-- 6 -->
+<section class="lesson" id="act" data-title="ACT" data-min="16" data-ref="S4.SS2" data-sec="4.2" hidden>
+  <h2>ACT: a VAE that predicts 100 actions at once</h2>
+  <div class="prose">
+    <p>ACT is the policy you'll train first. It's the VAE from lesson 3 with three changes.</p>
+    <ol>
+      <li><b>Conditional.</b> The prior depends on the observation in the tutorial's general form; ACT simplifies it back to \(\mathcal{N}(0, I)\) and, at test time, uses \(z = 0\), the prior's mean. Decoding is deterministic.</li>
+      <li><b>Chunks.</b> The decoder outputs a chunk of the next \(k\) actions, not one. LeRobot's default is <code>chunk_size = 100</code>, 3.3 s at 30 fps.</li>
+      <li><b>L1, weighted KL.</b> The loss is L1 reconstruction plus \(\beta\) times KL, with \(\beta\) = <code>kl_weight</code> = 10.</li>
+    </ol>
+  </div>
+  <div class="figure">
+    <div class="fig-cap">What each part sees. Training uses both rows; at test time the encoder is dropped and z = 0</div>
+    <div class="table-wrap"><table class="nums" style="margin: 8px 16px 14px;">
+      <tr><th>part</th><th>inputs</th><th>output</th></tr>
+      <tr><td>encoder (training only)</td><td>a learned [CLS] token, the joint positions, the demo's 100-action chunk. No images</td><td>\(\mu, \sigma\) for a 32-d \(z\)</td></tr>
+      <tr><td>decoder</td><td>ResNet-18 features of each camera, joint positions, \(z\)</td><td>100 actions × 6 joints</td></tr>
+    </table></div>
+  </div>
+  <div class="prose">
+    <p>The encoder skips images on purpose. It only has to describe the style of this particular demo, and the joints plus actions are enough for that. The tutorial reports the ablations that justify the design: on the ACT paper's tasks, success went from 1% without chunking to 44% with it, and L2 in place of L1 lowered success by 33.3% on human demos.</p>
+    <h3>Why chunks help</h3>
+    <p>A policy that decides every frame can dither between two modes, left on one frame, right on the next. A chunk commits to one plan for \(k\) steps, and the compounding from lesson 2 happens over \(T/k\) decisions instead of \(T\).</p>
+    <h3>Temporal ensembling</h3>
+    <p>Executing a whole chunk and then a new one gives a jerk at each seam. The ACT paper's fix is to predict a chunk every frame and average every prediction that covers the current time step, weighting them</p>
+    <p>\[ w_i = e^{-m\,i},\qquad i = 0 \text{ for the oldest prediction} \]</p>
+    <p>With \(m = 0.01\), the paper's value, the oldest of 100 overlapping predictions weighs \(e^{0} = 1\) and the newest \(e^{-0.99} = 0.37\). LeRobot ships with this off (<code>temporal_ensemble_coeff = None</code>); turning it on needs <code>n_action_steps = 1</code> and a forward pass every frame.</p>
+  </div>
+  <div class="figure" id="te-sim">
+    <div class="fig-cap">One joint over 6 s. Thin lines: individual chunk predictions, each slightly wrong in its own way</div>
+    <canvas id="te-cv" aria-label="Executed action with and without temporal ensembling."></canvas>
+    <div class="controls">
+      <div class="seg" id="te-mode" role="group" aria-label="Execution"><button type="button" data-v="chunk" aria-pressed="true">Run each chunk to the end</button><button type="button" data-v="ens" aria-pressed="false">Temporal ensembling</button></div>
+    </div>
+    <div class="sliders">
+      <label for="te-k"><span>chunk size \(k\) <b id="te-k-v"></b></span><input type="range" id="te-k" min="10" max="100" step="5" value="50"></label>
+      <label for="te-m"><span>weight decay \(m\) <b id="te-m-v"></b></span><input type="range" id="te-m" min="-10" max="20" value="1"></label>
+    </div>
+    <div class="readout" id="te-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Without ensembling, count the jumps: one every \(k\) frames. With ensembling, raise \(m\) so the oldest predictions dominate and the output gets smoother but slower to react; make it negative and the newest win, which brings the jitter back.</p>
+</section>
+
+<!-- 7 -->
+<section class="lesson" id="dp" data-title="Diffusion Policy" data-min="10" data-ref="S4.SS3" data-sec="4.3" hidden>
+  <h2>Diffusion Policy: lesson 4, conditioned on what the robot sees</h2>
+  <div class="prose">
+    <p>Diffusion Policy uses the denoiser from lesson 4, with two additions: it denoises a whole chunk of actions, and every layer of the denoiser sees the recent observations.</p>
+    <p>\[ \mathcal{L} = \mathbb{E}\,\big\|\epsilon - \epsilon_\theta\big(\sqrt{\bar\alpha_t}\,a_{t:t+H_a} + \sqrt{1-\bar\alpha_t}\,\epsilon,\ t,\ o_{t-H_o:t}\big)\big\|^2 \]</p>
+    <p>Three windows set its rhythm. LeRobot's defaults: it sees the last <code>n_obs_steps = 2</code> frames, denoises <code>horizon = 64</code> actions, and executes the first <code>n_action_steps = 32</code> before planning again.</p>
+  </div>
+  <div class="figure" id="dpw-sim">
+    <canvas id="dpw-cv" aria-label="Timeline of observation window, predicted horizon and executed actions."></canvas>
+    <div class="sliders">
+      <label for="dpw-obs"><span>n_obs_steps <b id="dpw-obs-v"></b></span><input type="range" id="dpw-obs" min="1" max="8" value="2"></label>
+      <label for="dpw-h"><span>horizon <b id="dpw-h-v"></b></span><input type="range" id="dpw-h" min="16" max="128" step="8" value="64"></label>
+      <label for="dpw-n"><span>n_action_steps <b id="dpw-n-v"></b></span><input type="range" id="dpw-n" min="1" max="64" value="32"></label>
+      <label for="dpw-steps"><span>denoising steps <b id="dpw-steps-v"></b></span><input type="range" id="dpw-steps" min="1" max="100" value="100"></label>
+      <label for="dpw-ms"><span>ms per denoising step (your guess) <b id="dpw-ms-v"></b></span><input type="range" id="dpw-ms" min="1" max="40" value="5"></label>
+    </div>
+    <div class="readout" id="dpw-out"></div>
+  </div>
+  <div class="prose">
+    <p>The readout is the budget that matters on your laptop. If one plan takes longer than the actions it buys, the arm waits. LeRobot runs 100 DDPM steps by default (<code>num_inference_steps</code> unset falls back to <code>num_train_timesteps</code>); the tutorial notes that as few as 10 steps work, and that DDIM gets about 10x fewer steps.</p>
+    <p>From the tutorial's practical notes: Diffusion Policy trains on 50–150 demos (15–60 minutes of teleop), and the convolutional U-Net is the variant to start with, because the transformer version is more sensitive to hyperparameters. That makes it the natural second policy for your 50 demos.</p>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="lesson" id="async" data-title="Async inference" data-min="12" data-ref="S4.SS4" data-sec="4.4" hidden>
+  <h2>Async inference: plan the next chunk while this one runs</h2>
+  <div class="prose">
+    <p>Run synchronously, the arm executes a chunk, stops, waits for the policy, executes the next. At 30 fps one tick is \(\Delta t = 33\) ms, and a policy server that takes 200 ms freezes the arm for six ticks at every seam.</p>
+    <p>The tutorial's async scheme keeps a queue of actions on the robot. When the queue drops below a fraction \(g\) of a chunk, it sends a fresh observation to the server, and keeps executing what's left while the server thinks.</p>
+  </div>
+  <ol class="steps">
+    <li><span>Round-trip latency, dominated by the server's own time</span><div>\[ \ell = t_{C\to S} + \ell_S + t_{S\to C},\qquad \mathbb{E}[\ell]\simeq\mathbb{E}[\ell_S] \]</div></li>
+    <li><span>Send when the queue is low</span><div>\[ \frac{|A_t|}{H_a} < g \]</div></li>
+    <li><span>Never run dry if the remaining actions outlast the wait</span><div>\[ g \ge \frac{\mathbb{E}[\ell_S]/\Delta t}{H_a} \]</div></li>
+  </ol>
+  <div class="prose">
+    <p>Worked once: \(\mathbb{E}[\ell_S] = 200\) ms is 6 ticks; with \(H_a = 50\), you need \(g \ge 6/50 = 0.12\). \(g = 0\) is the sequential case. \(g = 1\) sends an observation every tick, which keeps the server busy for little gain; the tutorial filters near-duplicate observations to avoid that.</p>
+  </div>
+  <div class="figure" id="aq-sim">
+    <div class="fig-cap">Actions left in the queue over 10 s. Shaded: the arm is idle</div>
+    <canvas id="aq-cv" aria-label="Queue length over time with idle periods shaded."></canvas>
+    <div class="sliders">
+      <label for="aq-g"><span>threshold \(g\) <b id="aq-g-v"></b></span><input type="range" id="aq-g" min="0" max="100" value="0"></label>
+      <label for="aq-l"><span>server latency \(\mathbb{E}[\ell_S]\) <b id="aq-l-v"></b></span><input type="range" id="aq-l" min="20" max="1000" step="10" value="200"></label>
+      <label for="aq-h"><span>chunk \(H_a\) <b id="aq-h-v"></b></span><input type="range" id="aq-h" min="10" max="100" step="5" value="50"></label>
+      <label for="aq-j"><span>latency jitter <b id="aq-j-v"></b></span><input type="range" id="aq-j" min="0" max="50" value="20"></label>
+    </div>
+    <div class="readout" id="aq-out"></div>
+  </div>
+  <p class="try"><b>Try</b>Start at \(g = 0\) and count the idle gaps. Raise \(g\) until they vanish and compare it with the readout's minimum. Add jitter and you need a margin above the minimum. The scripts are in the tutorial's code examples, <code>05_policy_server.py</code> and <code>06_robot_client.py</code>.</p>
+</section>
+
+<!-- QUIZ -->
+<section class="lesson" id="quiz" data-title="Quiz" hidden>
+  <h2>Unit 4 quiz</h2>
+  <p class="note">Ten questions. Several are about your own training run.</p>
+  <div id="u4-quiz"></div>
+</section>
+
+</main>
+</div>
+
+<script src="course.js"></script>
+<script src="unit-4.js"></script>
+</body>
+</html>

@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SO-101 hand teleop kinematics</title>
+<meta name="claude:search" content="An interactive side view of an SO-101 robot arm's shoulder, elbow and wrist on a green cutting mat. Turn joint sliders to see forward kinematics, drag a target to watch a damped least squares inverse kinematics solver reach it within joint limits, or steer a simulated hand-tracking skeleton and switch between direct joint mapping and IK. A robotics teaching sim, like a planar arm demo or a teleoperation playground.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#edf1ec,#0e1411);--card:light-dark(#f7f9f6,#151d19);--ink:light-dark(#17221c,#e1e9e4);--muted:light-dark(#56655c,#93a399);--rule:light-dark(#cdd6cf,#2a3630);
+--acc:light-dark(#1e6b51,#5bc29a);--sig:light-dark(#c2410c,#f07b4c);
+--mat:light-dark(#2f6f56,#1f4a3a);--grid:light-dark(#4f8f75,#356a55);--grid2:light-dark(#9ccdb8,#6f9f8a);
+--pla:#f3f0e8;--servo:#232428;--tape:#f3d75c;--desk:#8c806c;--edge:#13201a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:6px}
+h1,h2,h3{font-family:"Archivo","Helvetica Neue",Arial,sans-serif;letter-spacing:-.015em;margin:0}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin-bottom:10px}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.1;margin-bottom:12px}
+h3{font-size:18px;line-height:1.2;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--acc)}
+code,output{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:.9em}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}
+button[aria-selected=true],button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.tabs,.row{display:flex;flex-wrap:wrap;gap:6px}
+.tabs{margin-bottom:16px}
+.rig{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+.pane{display:grid;gap:10px}
+.pane p{margin:0}
+.pane label{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--acc)}
+label.chk{justify-content:flex-start;align-items:center;min-height:44px}
+.chk input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+.small{font-size:14px;color:var(--muted)}
+#cam{width:100%;aspect-ratio:4/3;display:block;border-radius:10px;background:#0f1512;touch-action:none;cursor:crosshair}
+.stage{margin:0;display:grid;gap:14px}
+#arm{width:100%;height:auto;max-height:min(72vh,680px);display:block;background:var(--mat);border-radius:12px;touch-action:none}
+.fig{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin:0}
+.fig b{font:700 30px/1 "Archivo","Helvetica Neue",Arial,sans-serif}
+.joints{display:grid;gap:6px}
+.jr{display:grid;grid-template-columns:7.5em 4.5em minmax(0,1fr);gap:10px;align-items:center;font-size:15px}
+.jr span:nth-child(2){font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;text-align:right}
+.jb{position:relative;height:6px;border-radius:3px;background:var(--rule)}
+.jb i{position:absolute;top:-5px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--acc)}
+.jb i.hot{background:var(--sig)}
+.note{min-height:3.2em;margin:0;color:var(--muted);font-size:15px}
+.notes{border-top:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-bottom:12px}
+ul{padding-left:20px;margin:0 0 12px}
+li{margin-bottom:8px;max-width:76ch}
+.g1{stroke:var(--grid);stroke-width:.5}.g2{stroke:var(--grid2);stroke-width:.8;opacity:.45}
+.desk{fill:var(--desk)}.lab{fill:var(--grid2)}.dlab{fill:var(--pla)}.axis{stroke:var(--grid2);stroke-dasharray:6 6;opacity:.6}
+.base{fill:var(--pla);stroke:var(--edge);stroke-width:2}
+.lk{fill:none;stroke-linecap:round}.lk.o{stroke:var(--edge)}.lk.f{stroke:var(--pla)}
+.servo{fill:var(--servo)}.horn{fill:#8f9a93}.tipm{fill:none;stroke:#fff;stroke-width:2.5}
+.lim{fill:none;stroke:var(--grid2);stroke-width:3;stroke-linecap:round;opacity:.75}.lim.hot{stroke:var(--sig);opacity:1}
+.ws{fill:var(--grid2);opacity:.28}
+.tgt{fill:none;stroke:var(--sig);stroke-width:4}
+.tr{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.gh{fill:none;stroke-width:3;stroke-dasharray:9 7;stroke-linecap:round}
+.cik{stroke:var(--sig)}.cdj{stroke:var(--tape)}.fik{fill:var(--sig)}.fdj{fill:var(--tape)}
+.bones{fill:none;stroke:#e9efe9;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.lm{fill:var(--tape)}.lmt{fill:#f07b4c}.pl{stroke:#f07b4c;stroke-width:2;stroke-dasharray:4 3}.ct{fill:#cfd8d3}
+@media(max-width:860px){.rig,.cols{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>SO-101 hand teleop kinematics</h1>
+  <p>Your follower's shoulder_lift, elbow_flex and wrist_flex, side on and to scale. Turn the joints for forward kinematics, drag a target for inverse kinematics, or steer a tracked hand like the reel and flip between mapping it straight onto the joints and solving IK.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button type="button" role="tab" id="tab-fk" data-m="fk" aria-selected="false">Joint sliders (FK)</button>
+    <button type="button" role="tab" id="tab-ik" data-m="ik" aria-selected="false">Drag a target (IK)</button>
+    <button type="button" role="tab" id="tab-hand" data-m="hand" aria-selected="true">Hand teleop, like the reel</button>
+  </div>
+  <div class="rig">
+    <div>
+      <div class="pane" data-m="fk" hidden>
+        <p>Each slider turns one joint. FK chains the rotations together and gets exactly one answer: where the gripper tip is.</p>
+        <label for="q0">shoulder_lift <output id="q0v"></output></label><input type="range" id="q0" min="-100" max="100" step="0.5" value="0">
+        <label for="q1">elbow_flex <output id="q1v"></output></label><input type="range" id="q1" min="-96.8" max="96.8" step="0.5" value="0">
+        <label for="q2">wrist_flex <output id="q2v"></output></label><input type="range" id="q2" min="-95" max="95" step="0.5" value="0">
+        <label for="qg">gripper <output id="qgv"></output></label><input type="range" id="qg" min="-10" max="100" step="1" value="30">
+        <div class="row">
+          <button type="button" id="pre-zero">Zero pose</button>
+          <button type="button" id="pre-pick">Top-down pick</button>
+          <button type="button" id="pre-reach">Reach forward</button>
+        </div>
+        <p class="small">Zero is the middle of every joint's range, the L shape LeRobot calibrates around. The other two presets were found by the IK solver.</p>
+      </div>
+
+      <div class="pane" data-m="ik" hidden>
+        <p>Drag the orange ring, or click anywhere on the mat. Damped least squares nudges all three joints towards it, 30 small steps a frame, and clamps each joint at its limit.</p>
+        <label for="pitch">Gripper pitch <output id="pitchv"></output></label><input type="range" id="pitch" min="-90" max="45" step="1" value="-60">
+        <label class="chk" for="hold"><input type="checkbox" id="hold" checked> Hold the pitch: three targets for three joints</label>
+        <label class="chk" for="ws"><input type="checkbox" id="ws" checked> Shade where the tip can reach</label>
+        <p class="small">Untick hold and one joint is spare: the solver settles on whichever pose is nearest the last one. The shading leaves out poses that put a joint below the bench, but not the arm hitting its own base.</p>
+      </div>
+
+      <div class="pane" data-m="hand">
+        <p class="small">Move over the camera view to move the hand. Click or press Space to pinch, scroll or press Q and E to turn it.</p>
+        <svg id="cam" viewBox="0 0 320 240" tabindex="0" role="img" aria-label="Simulated webcam view with a 21-point hand skeleton"></svg>
+        <div class="row" role="group" aria-label="Mapping">
+          <button type="button" id="map-dj" aria-pressed="false">Direct joints</button>
+          <button type="button" id="map-ik" aria-pressed="true">IK</button>
+        </div>
+        <div class="row">
+          <button type="button" id="pinch" aria-pressed="false">Pinch</button>
+          <button type="button" id="line">Straight-line test</button>
+          <button type="button" id="clear">Clear trails</button>
+        </div>
+        <label for="ang">Hand angle <output id="angv"></output></label><input type="range" id="ang" min="-45" max="95" step="1" value="0">
+        <label for="noise">Landmark jitter <output id="noisev"></output></label><input type="range" id="noise" min="0" max="10" step="0.5" value="0">
+        <label class="chk" for="smooth"><input type="checkbox" id="smooth"> Smooth the landmarks</label>
+        <label class="chk" for="ghost"><input type="checkbox" id="ghost" checked> Ghost the other mapping</label>
+      </div>
+    </div>
+
+    <figure class="stage">
+      <svg id="arm" viewBox="-230 -545 700 600" tabindex="0" role="img" aria-label="Side view of the SO-101 arm on a cutting mat, with a 10 mm grid"></svg>
+      <p class="fig">Gripper tip <span><b id="tx"></b> mm forward</span><span><b id="tz"></b> mm up</span><span>pitch <b id="tp"></b>°</span></p>
+      <div class="joints" id="joints"></div>
+      <p class="note" id="note" aria-live="polite"></p>
+    </figure>
+  </div>
+</div></main>
+
+<section class="band notes"><div class="wrap">
+  <h2>FK or IK in the reel</h2>
+  <p>Hand tracking such as MediaPipe Hands gives 21 landmarks a frame. After that, projects split two ways, and FK runs in both, to draw the arm and to know where the gripper is.</p>
+  <div class="cols">
+    <div>
+      <h3>Direct mapping, no IK</h3>
+      <p>A hand feature drives one joint: hand height to shoulder_lift, and so on. It is cheap and copes with poor depth, but a straight hand stroke comes out as an arc and the gripper's angle drifts as the arm moves. Try the straight-line test with Direct joints selected.</p>
+    </div>
+    <div>
+      <h3>Cartesian target plus IK</h3>
+      <p>The hand's position becomes a target for the gripper in the robot's frame and a solver finds the joint angles. Lines stay straight and the gripper holds its pitch, but noisy depth from one camera and targets outside the workspace become your problem.</p>
+    </div>
+  </div>
+  <p>To tell which a video uses, watch the gripper rather than the joints. If it travels in straight lines and keeps pointing down while the shoulder and elbow trade off, it is IK.</p>
+  <h2>Who does which</h2>
+  <ul>
+    <li><a href="https://github.com/chichonnade/Vision-Based-Hand-Shadowing">Vision-Based Hand Shadowing</a> (<a href="https://arxiv.org/abs/2603.11383">arXiv 2603.11383</a>): IK. MediaPipe Hands on an RGB-D camera worn on glasses, the hand turned into a target in the robot's frame, then PyBullet's damped least squares drives an SO-ARM101.</li>
+    <li><a href="https://github.com/oscardvs/haller_ws">haller_ws</a>: direct. Its webcam mode retargets MediaPipe shoulder, elbow and wrist keypoints straight to SO-101 joint angles and maps pinch distance to the gripper. The design notes rule out Cartesian control because depth from one RGB camera was too noisy. The current code drives the arms from a Quest headset through an SO-101 IK solver instead.</li>
+    <li><a href="https://github.com/AlbertaBeef/hand_controller">hand_controller</a>: neither. A classifier reads sign-language letters from the hand landmarks and each sign nudges one SO-101 joint by 0.01 rad per update, over ROS 2.</li>
+    <li><a href="https://huggingface.co/docs/lerobot/phone_teleop">LeRobot phone teleop</a>: IK. A phone's pose becomes an end-effector target, and <code>RobotKinematics</code> (placo) solves for the SO-101's joints. Swap the phone for a webcam hand tracker and you have the reel.</li>
+  </ul>
+  <h2>Numbers behind the drawing</h2>
+  <p>Joint origins and limits come from <code>so101-arm-data.js</code> in the study hub, which is packed from TheRobotStudio's SO-101 URDF. Axis to axis, the links are 116.0, 135.0 and 159.4 mm (wrist axis to <code>gripper_frame_link</code>). The shoulder_lift axis sits 30.4 mm in front of the pan axis and 119.3 mm above the bench. Limits: shoulder_lift ±100°, elbow_flex ±96.8°, wrist_flex ±95°, gripper −10° to 100°. Pan and wrist_roll stay at zero, so this is one vertical plane of the 3D arm. Your follower measured 194–210° of travel per joint at calibration, close to these.</p>
+</div></section>
+
+<script>
+{
+const D = Math.PI / 180;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const fmt = (x, k = 0) => (x < -0.5 * 10 ** -k ? "−" : "") + Math.abs(x).toFixed(k);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---- the planar chain: x forward from the pan axis, z up from the bench, mm ---- */
+const S0 = [30.4, 119.3];
+const LEN = [116.0, 135.0, 159.4];
+const OFF = [76.03 * D, 2.21 * D, -2.84 * D];   // each link's direction at q = 0
+const NAMES = ["shoulder_lift", "elbow_flex", "wrist_flex"];
+const LO = [-100 * D, -96.8 * D, -95 * D], HI = [100 * D, 96.8 * D, 95 * D];
+const JAW = [83.3, 25.3];                        // moving jaw pivot: along link 3, above it
+
+function fk(q) {
+  const th = [OFF[0] - q[0], OFF[1] - q[0] - q[1], OFF[2] - q[0] - q[1] - q[2]];
+  const P = [S0];
+  th.forEach((t, i) => P.push([P[i][0] + LEN[i] * Math.cos(t), P[i][1] + LEN[i] * Math.sin(t)]));
+  return { P, th, T: P[3], pitch: th[2] };
+}
+
+/* ---- damped least squares IK ---- */
+const LAM = 12, WP = 80, STEP = 4 * D;   // damping (mm), pitch weight (mm/rad), max step per iteration
+function solve(A, b) {                    // Gaussian elimination for 2x2 or 3x3
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  const x = Array(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) { let s = M[r][n]; for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k]; x[r] = s / M[r][r]; }
+  return x;
+}
+function ik(q0, tgt, pitch, hold, iters = 30) {
+  const q = q0.slice();
+  for (let k = 0; k < iters; k++) {
+    const { P, T, pitch: p } = fk(q);
+    const J = [[0, 1, 2].map((i) => T[1] - P[i][1]), [0, 1, 2].map((i) => P[i][0] - T[0])];
+    const e = [tgt[0] - T[0], tgt[1] - T[1]];
+    if (hold) { J.push([-WP, -WP, -WP]); e.push(WP * wrap(pitch - p)); }
+    const A = J.map((r, i) => J.map((s, j) => r[0] * s[0] + r[1] * s[1] + r[2] * s[2] + (i === j ? LAM * LAM : 0)));
+    const y = solve(A, e);
+    for (let i = 0; i < 3; i++) {
+      const dq = J.reduce((s, r, j) => s + r[i] * y[j], 0);
+      q[i] = clamp(q[i] + clamp(dq, -STEP, STEP), LO[i], HI[i]);
+    }
+  }
+  return q;
+}
+
+/* ---- reachable tip positions, as runs of 8 mm cells ---- */
+const wsCache = {};
+function workspace(pitch, hold) {
+  const key = hold ? Math.round(pitch / D) : "free";
+  if (wsCache[key]) return wsCache[key];
+  const cell = 8, rows = new Map(), n = 160;
+  const q4s = hold ? null : Array.from({ length: 9 }, (_, k) => lerp(LO[2], HI[2], k / 8));
+  for (let a = 0; a <= n; a++) for (let b = 0; b <= n; b++) {
+    const q2 = lerp(LO[0], HI[0], a / n), q3 = lerp(LO[1], HI[1], b / n);
+    for (const q4 of hold ? [OFF[2] - pitch - q2 - q3] : q4s) {
+      if (q4 < LO[2] || q4 > HI[2]) continue;
+      const P = fk([q2, q3, q4]).P;
+      if (P[1][1] < 0 || P[2][1] < 0 || P[3][1] < 0) continue;
+      const r = Math.floor(P[3][1] / cell), c = Math.floor(P[3][0] / cell);
+      if (!rows.has(r)) rows.set(r, new Set());
+      rows.get(r).add(c);
+    }
+  }
+  let d = "";
+  for (const [r, set] of rows) {
+    const cs = [...set].sort((x, y) => x - y);
+    for (let i = 0; i < cs.length; i++) {
+      let j = i;
+      while (j + 1 < cs.length && cs[j + 1] === cs[j] + 1) j++;
+      d += `M${cs[i] * cell} ${-(r + 1) * cell}h${(j - i + 1) * cell}v${cell}h${-(j - i + 1) * cell}z`;
+      i = j;
+    }
+  }
+  return (wsCache[key] = d);
+}
+
+/* ---- the drawing ---- */
+const arm = $("arm"), cam = $("cam");
+const W3 = [30, 26, 22];
+const ticksX = [-200, -100, 100, 200, 300, 400], ticksZ = [100, 200, 300, 400, 500];
+arm.innerHTML = `
+<defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+  <path class="g1" d="M10 0V50M20 0V50M30 0V50M40 0V50M0 10H50M0 20H50M0 30H50M0 40H50"/>
+  <path class="g2" d="M0 0V50M0 0H50"/></pattern></defs>
+<rect x="-230" y="-545" width="700" height="545" fill="url(#grid)"/>
+<path id="wsp" class="ws"/>
+<line class="axis" x1="0" y1="0" x2="0" y2="-530"/>
+<text class="lab" x="8" y="-528">pan axis</text>
+${ticksZ.map((z) => `<text class="lab" x="-222" y="${-z + 5}">${z}</text>`).join("")}
+<rect class="desk" x="-230" y="0" width="700" height="55"/>
+${ticksX.map((x) => `<text class="dlab" x="${x}" y="34" text-anchor="middle">${x}</text>`).join("")}
+<text class="dlab" x="455" y="34" text-anchor="end">mm</text>
+<path class="base" d="M-50 0V-54Q-50 -60 -44 -60H56Q62 -60 62 -54V0Z"/>
+<path class="base" d="M-4 -60L64 -60L52 -134L10 -134Z"/>
+${[0, 1, 2].map((i) => `<polyline id="lim${i}" class="lim"/>`).join("")}
+<g id="ghost"><polyline id="gl" class="gh"/><circle id="gt" class="gh" r="7"/></g>
+${[0, 1, 2].map((i) => `<line id="lo${i}" class="lk o" stroke-width="${W3[i] + 5}"/>`).join("")}
+<line id="jo0" class="lk o" stroke-width="13"/><line id="jo1" class="lk o" stroke-width="13"/>
+${[0, 1, 2].map((i) => `<line id="lf${i}" class="lk f" stroke-width="${W3[i]}"/>`).join("")}
+<line id="jf0" class="lk f" stroke-width="8"/><line id="jf1" class="lk f" stroke-width="8"/>
+${[0, 1, 2].map((i) => `<circle id="sv${i}" class="servo" r="13"/><circle id="hn${i}" class="horn" r="4.5"/>`).join("")}
+<circle id="pv" class="servo" r="6"/><circle id="tip" class="tipm" r="6"/>
+${[0, 1, 2].map((i) => `<text id="nl${i}" class="lab" text-anchor="end">${NAMES[i]}</text>`).join("")}
+<polyline id="trD" class="tr cdj"/><polyline id="trI" class="tr cik"/>
+<text id="tlD" class="fdj">direct</text><text id="tlI" class="fik">IK</text>
+<circle id="tg" class="tgt" r="11"/><text id="tgl" class="lab">IK target</text>`;
+
+const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]];
+cam.innerHTML = `
+<path d="M80 0V240M160 0V240M240 0V240M0 80H320M0 160H320" stroke="#26322c" stroke-width="1"/>
+<path id="bones" class="bones"/>
+${Array.from({ length: 21 }, (_, i) => `<circle id="lm${i}" class="${i === 4 || i === 8 ? "lmt" : "lm"}" r="${i === 4 || i === 8 ? 4.5 : 3}"/>`).join("")}
+<line id="pl" class="pl"/><text id="pd" class="ct" font-size="13"></text>
+<text class="ct" x="10" y="20" font-size="13">webcam, 21 landmarks</text>
+<text id="h1" class="ct" x="10" y="196" font-size="13"></text><text id="h2" class="ct" x="10" y="213" font-size="13"></text><text id="h3" class="ct" x="10" y="230" font-size="13"></text>`;
+
+$("joints").innerHTML = [...NAMES, "gripper"].map((n, i) =>
+  `<div class="jr"><span>${n}</span><span id="jv${i}"></span><span class="jb"><i id="jm${i}"></i></span></div>`).join("");
+
+const svgEl = {};
+arm.querySelectorAll("[id]").forEach((e) => (svgEl[e.id] = e));
+cam.querySelectorAll("[id]").forEach((e) => (svgEl[e.id] = e));
+const at = (id, o) => { for (const k in o) svgEl[id].setAttribute(k, typeof o[k] === "number" ? o[k].toFixed(1) : o[k]); };
+const line = (id, a, b) => at(id, { x1: a[0], y1: -a[1], x2: b[0], y2: -b[1] });
+const pts = (list) => list.map((p) => `${p[0].toFixed(1)},${(-p[1]).toFixed(1)}`).join(" ");
+const add = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1]];
+const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+const show = (id, on) => svgEl[id].setAttribute("visibility", on ? "visible" : "hidden");
+
+function drawArm(q, grip) {
+  const { P, th } = fk(q), [S, E, W, T] = P;
+  const d = [Math.cos(th[2]), Math.sin(th[2])], n = [-d[1], d[0]];
+  const B = add(W, d, 95), Pj = add(add(W, d, JAW[0]), n, JAW[1]);
+  const v0 = add(add(T, n, 3), Pj, -1), tipM = add(Pj, rot(v0, grip * D));
+  const jaws = [[add(B, n, -7), add(T, n, -3)], [Pj, tipM]];
+  [[S, E], [E, W], [W, B]].forEach(([a, b], i) => { line("lo" + i, a, b); line("lf" + i, a, b); });
+  jaws.forEach(([a, b], i) => { line("jo" + i, a, b); line("jf" + i, a, b); });
+  [S, E, W].forEach((p, i) => { at("sv" + i, { cx: p[0], cy: -p[1] }); at("hn" + i, { cx: p[0], cy: -p[1] }); at("nl" + i, { x: p[0] - 20, y: -p[1] - 18 }); });
+  at("pv", { cx: Pj[0], cy: -Pj[1] });
+  at("tip", { cx: T[0], cy: -T[1] });
+  const base = [OFF[0], OFF[1] - q[0], OFF[2] - q[0] - q[1]];
+  for (let i = 0; i < 3; i++) {
+    const arc = Array.from({ length: 25 }, (_, k) => {
+      const a = lerp(base[i] - HI[i], base[i] - LO[i], k / 24);
+      return [P[i][0] + 44 * Math.cos(a), P[i][1] + 44 * Math.sin(a)];
+    });
+    at("lim" + i, { points: pts(arc) });
+    svgEl["lim" + i].classList.toggle("hot", Math.min(q[i] - LO[i], HI[i] - q[i]) < 3 * D);
+  }
+}
+
+let lastNote = "";
+function readout(q, grip, note) {
+  const f = fk(q);
+  $("tx").textContent = fmt(f.T[0]);
+  $("tz").textContent = fmt(f.T[1]);
+  $("tp").textContent = fmt(f.pitch / D);
+  const vals = [...q.map((x) => x / D), grip], lo = [...LO.map((x) => x / D), -10], hi = [...HI.map((x) => x / D), 100];
+  vals.forEach((v, i) => {
+    $("jv" + i).textContent = fmt(v, 1) + "°";
+    const m = $("jm" + i);
+    m.style.left = (100 * (v - lo[i]) / (hi[i] - lo[i])).toFixed(1) + "%";
+    m.classList.toggle("hot", Math.min(v - lo[i], hi[i] - v) < 3);
+  });
+  if (note !== lastNote) $("note").textContent = lastNote = note;
+}
+
+/* ---- the hand: MediaPipe's 21 landmarks, palm centred, open and pinched ---- */
+const OPEN = [[0, 0], [-12, -8], [-22, -18], [-30, -27], [-36, -35], [-12, -36], [-14, -50], [-15, -59], [-16, -67], [-1, -38], [-1, -54],
+  [-1, -64], [-1, -72], [10, -36], [11, -50], [12, -59], [13, -66], [20, -31], [23, -42], [25, -49], [27, -55]];
+const PINCH = OPEN.map((p) => p.slice());
+[[2, [-20, -20]], [3, [-26, -33]], [4, [-26, -46]], [6, [-15, -49]], [7, [-21, -54]], [8, [-25, -50]]].forEach(([i, p]) => (PINCH[i] = p));
+const PALM = [3.4, -28.2];
+function landmarks(h, jit) {
+  const a = h.ang * D, c = Math.cos(a), s = Math.sin(a), k = 1.35;
+  return OPEN.map((p, i) => {
+    const x = lerp(p[0], PINCH[i][0], h.pt) - PALM[0], y = lerp(p[1], PINCH[i][1], h.pt) - PALM[1];
+    return [h.u * 320 + jit[0] + k * (x * c - y * s), h.v * 240 + jit[1] + k * (x * s + y * c)];
+  });
+}
+
+/* ---- state ---- */
+const st = {
+  mode: "hand", map: "ik", fk: [0, 0, 0], grip: 30, tgt: [290, 90], pitch: -60, hold: true, ws: true,
+  hand: { u: 0.5, v: 0.5, ang: 0, pinch: false, pt: 0 }, noise: 0, smooth: false, ghost: true,
+};
+let qIK = [0, 0, 0], qHand = [0, 0, 0], qGhost = [0, 0, 0], gripNow = 30, test = null;
+let filt = { u: 0.5, v: 0.5 }, trI = [], trD = [], jit = [0, 0];
+
+const handTarget = (f) => [lerp(120, 420, f.u), lerp(380, 20, f.v)];
+const handPitch = () => -st.hand.ang * D;
+const direct = (f) => [lerp(-40, 80, f.u) * D, lerp(-70, 70, f.v) * D, clamp(st.hand.ang * D, LO[2], HI[2])];
+function pushTrail(tr, p) {
+  const l = tr[tr.length - 1];
+  if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 1.5) tr.push(p);
+  if (tr.length > 700) tr.shift();
+}
+function handStep(record) {
+  const g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4 * st.noise;
+  jit = st.noise ? [g(), g()] : [0, 0];
+  const m = { u: st.hand.u + jit[0] / 320, v: st.hand.v + jit[1] / 240 };
+  filt = st.smooth ? { u: lerp(filt.u, m.u, 0.3), v: lerp(filt.v, m.v, 0.3) } : m;
+  qIK = ik(qIK, handTarget(filt), handPitch(), true);
+  const qD = direct(filt);
+  qHand = st.map === "ik" ? qIK : qD;
+  qGhost = st.map === "ik" ? qD : qIK;
+  if (record) { pushTrail(trI, fk(qIK).T); pushTrail(trD, fk(qD).T); }
+}
+function runLine(instant) {
+  st.hand.u = 0.15; st.hand.v = 0.35; filt = { u: 0.15, v: 0.35 };
+  qIK = ik(qIK, handTarget(st.hand), handPitch(), true, 300);
+  trI = []; trD = [];
+  if (!instant) { test = { t: 0 }; return; }
+  for (let k = 0; k <= 80; k++) { st.hand.u = lerp(0.15, 0.85, k / 80); handStep(true); }
+}
+
+/* ---- per-frame update ---- */
+function frame(dt) {
+  let q = st.fk, grip = st.grip, note = "";
+  const mode = st.mode;
+  if (mode === "fk") {
+    note = "Forward kinematics: three joint angles in, one tip position out. There is always exactly one answer.";
+  } else if (mode === "ik") {
+    qIK = ik(qIK, st.tgt, st.pitch * D, st.hold);
+    q = qIK;
+    const f = fk(q), err = Math.hypot(st.tgt[0] - f.T[0], st.tgt[1] - f.T[1]), perr = Math.abs(wrap(st.pitch * D - f.pitch)) / D;
+    const stuck = NAMES.filter((n, i) => Math.min(q[i] - LO[i], HI[i] - q[i]) < 0.5 * D);
+    note = err < 1 && (!st.hold || perr < 1)
+      ? `Reached: tip within ${fmt(err, 1)} mm${st.hold ? `, pitch within ${fmt(perr, 1)}°` : ""}.`
+      : `Out of reach by ${fmt(err)} mm${st.hold ? `, pitch off by ${fmt(perr)}°` : ""}.${stuck.length ? ` ${stuck.join(" and ")} at ${stuck.length > 1 ? "their limits" : "its limit"}.` : ""}`;
+    if (f.P.slice(1).some((p) => p[1] < 0)) note += " Part of the arm is below the bench.";
+  } else {
+    if (test) {
+      test.t = Math.min(1, test.t + dt / 2.6);
+      st.hand.u = lerp(0.15, 0.85, test.t);
+      if (test.t >= 1) test = null;
+    }
+    const h = st.hand, target = h.pinch ? 1 : 0;
+    h.pt = reduced ? target : clamp(h.pt + Math.sign(target - h.pt) * dt * 6, Math.min(h.pt, target), Math.max(h.pt, target));
+    handStep(true);
+    q = qHand;
+    const want = h.pinch ? 0 : 35;
+    gripNow = reduced ? want : gripNow + clamp(want - gripNow, -200 * dt, 200 * dt);
+    grip = gripNow;
+    const err = Math.hypot(...add(handTarget(filt), fk(qIK).T, -1));
+    note = st.map === "ik"
+      ? `IK: the hand sets a tip target and pitch, the solver finds the joints${err > 2 ? `, and this target is ${fmt(err)} mm out of reach` : ""}. Gripper ${h.pinch ? "closed" : "open"}.`
+      : `Direct: each hand feature drives one joint, so the tip goes wherever the joints take it. Gripper ${h.pinch ? "closed" : "open"}.`;
+  }
+  drawArm(q, grip);
+  readout(q, grip, note);
+  drawOverlays(mode);
+}
+
+function drawOverlays(mode) {
+  const hand = mode === "hand", tgt = mode === "ik" ? st.tgt : handTarget(filt);
+  show("wsp", mode === "ik" && st.ws);
+  if (mode === "ik" && st.ws) at("wsp", { d: workspace(st.pitch * D, st.hold) });
+  show("tg", mode !== "fk"); show("tgl", mode !== "fk");
+  at("tg", { cx: tgt[0], cy: -tgt[1] }); at("tgl", { x: tgt[0] + 16, y: -tgt[1] - 14 });
+  [0, 1, 2].forEach((i) => show("nl" + i, !hand));
+  show("ghost", hand && st.ghost);
+  show("trI", hand); show("trD", hand); show("tlI", hand && trI.length > 1); show("tlD", hand && trD.length > 1);
+  if (!hand) return;
+  const ghostIk = st.map !== "ik";
+  at("gl", { points: pts(fk(qGhost).P), class: "gh " + (ghostIk ? "cik" : "cdj") });
+  const gT = fk(qGhost).T;
+  at("gt", { cx: gT[0], cy: -gT[1], class: "gh " + (ghostIk ? "cik" : "cdj") });
+  at("trI", { points: pts(trI) }); at("trD", { points: pts(trD) });
+  const fI = trI[0], fD = trD[0];   // label each trail where it starts, away from the target label
+  if (fI) at("tlI", { x: fI[0] - 14, y: -fI[1] + 5, "text-anchor": "end" });
+  if (fD) at("tlD", { x: fD[0] - 14, y: -fD[1] + 5, "text-anchor": "end" });
+  svgEl.trI.style.strokeWidth = st.map === "ik" ? 5 : 3;
+  svgEl.trD.style.strokeWidth = st.map === "ik" ? 3 : 5;
+  const L = landmarks(st.hand, jit);
+  at("bones", { d: BONES.map(([a, b]) => `M${L[a][0].toFixed(1)} ${L[a][1].toFixed(1)}L${L[b][0].toFixed(1)} ${L[b][1].toFixed(1)}`).join("") });
+  L.forEach((p, i) => at("lm" + i, { cx: p[0], cy: p[1] }));
+  at("pl", { x1: L[4][0], y1: L[4][1], x2: L[8][0], y2: L[8][1] });
+  const right = st.hand.u > 0.6;
+  at("pd", { x: L[8][0] + (right ? -10 : 10), y: L[8][1] - 8, "text-anchor": right ? "end" : "start" });
+  svgEl.pd.textContent = `pinch ${Math.round(Math.hypot(L[4][0] - L[8][0], L[4][1] - L[8][1]))} px`;
+  const hints = st.map === "ik"
+    ? ["left–right → tip forward", "up–down → tip height", "hand angle → gripper pitch"]
+    : ["left–right → shoulder_lift", "up–down → elbow_flex", "hand angle → wrist_flex"];
+  hints.forEach((t, i) => (svgEl["h" + (i + 1)].textContent = t));
+}
+
+/* ---- controls ---- */
+const tabs = [...document.querySelectorAll("[role=tab]")];
+function setMode(m) {
+  st.mode = m;
+  tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.m === m)));
+  document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.dataset.m !== m));
+  if (m === "ik") qIK = st.fk.slice();
+}
+tabs.forEach((t) => t.addEventListener("click", () => setMode(t.dataset.m)));
+
+function syncFk() {
+  [0, 1, 2].forEach((i) => { $("q" + i).value = (st.fk[i] / D).toFixed(1); $("q" + i + "v").textContent = fmt(st.fk[i] / D, 1) + "°"; });
+  $("qg").value = st.grip; $("qgv").textContent = fmt(st.grip) + "°";
+}
+[0, 1, 2].forEach((i) => $("q" + i).addEventListener("input", (e) => { st.fk[i] = +e.target.value * D; syncFk(); }));
+$("qg").addEventListener("input", (e) => { st.grip = +e.target.value; syncFk(); });
+const preset = (tgt, pitch) => { st.fk = ik([0.3, 0.3, 0.3], tgt, pitch * D, true, 400); syncFk(); };
+$("pre-zero").addEventListener("click", () => { st.fk = [0, 0, 0]; syncFk(); });
+$("pre-pick").addEventListener("click", () => preset([250, 30], -90));
+$("pre-reach").addEventListener("click", () => preset([380, 120], 0));
+
+function syncIk() {
+  $("pitch").value = st.pitch; $("pitchv").textContent = fmt(st.pitch) + "°";
+  $("hold").checked = st.hold; $("ws").checked = st.ws;
+}
+$("pitch").addEventListener("input", (e) => { st.pitch = +e.target.value; syncIk(); });
+$("hold").addEventListener("change", (e) => { st.hold = e.target.checked; });
+$("ws").addEventListener("change", (e) => { st.ws = e.target.checked; });
+
+const toSvg = (svg, e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+let dragging = false;
+arm.addEventListener("pointerdown", (e) => {
+  if (st.mode !== "ik") return;
+  dragging = true; arm.setPointerCapture(e.pointerId);
+  const [x, y] = toSvg(arm, e); st.tgt = [x, -y];
+});
+arm.addEventListener("pointermove", (e) => { if (dragging) { const [x, y] = toSvg(arm, e); st.tgt = [x, -y]; } });
+arm.addEventListener("pointerup", () => (dragging = false));
+arm.addEventListener("pointercancel", () => (dragging = false));
+arm.addEventListener("keydown", (e) => {
+  const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (!k || st.mode !== "ik") return;
+  e.preventDefault();
+  st.tgt = add(st.tgt, k, e.shiftKey ? 20 : 5);
+});
+
+function syncHand() {
+  $("map-ik").setAttribute("aria-pressed", String(st.map === "ik"));
+  $("map-dj").setAttribute("aria-pressed", String(st.map !== "ik"));
+  $("pinch").setAttribute("aria-pressed", String(st.hand.pinch));
+  $("ang").value = st.hand.ang; $("angv").textContent = fmt(st.hand.ang) + "°";
+  $("noise").value = st.noise; $("noisev").textContent = fmt(st.noise, 1) + " px";
+  $("smooth").checked = st.smooth; $("ghost").checked = st.ghost;
+}
+const setAng = (a) => { st.hand.ang = clamp(a, -45, 95); syncHand(); };
+const togglePinch = () => { st.hand.pinch = !st.hand.pinch; syncHand(); };
+$("map-ik").addEventListener("click", () => { st.map = "ik"; syncHand(); });
+$("map-dj").addEventListener("click", () => { st.map = "dj"; syncHand(); });
+$("pinch").addEventListener("click", togglePinch);
+$("line").addEventListener("click", () => runLine(reduced));
+$("clear").addEventListener("click", () => { trI = []; trD = []; });
+$("ang").addEventListener("input", (e) => setAng(+e.target.value));
+$("noise").addEventListener("input", (e) => { st.noise = +e.target.value; syncHand(); });
+$("smooth").addEventListener("change", (e) => { st.smooth = e.target.checked; });
+$("ghost").addEventListener("change", (e) => { st.ghost = e.target.checked; });
+const moveHand = (e) => {
+  if (test) return;
+  const [x, y] = toSvg(cam, e);
+  st.hand.u = clamp(x / 320, 0.04, 0.96); st.hand.v = clamp(y / 240, 0.06, 0.94);
+};
+cam.addEventListener("pointermove", moveHand);
+cam.addEventListener("pointerdown", (e) => { cam.setPointerCapture(e.pointerId); moveHand(e); });
+cam.addEventListener("click", togglePinch);
+cam.addEventListener("wheel", (e) => { e.preventDefault(); setAng(st.hand.ang + Math.sign(e.deltaY) * 4); }, { passive: false });
+cam.addEventListener("keydown", (e) => {
+  const h = st.hand, k = e.key;
+  if (k === " " || k === "Enter") { e.preventDefault(); togglePinch(); return; }
+  if (k === "q" || k === "Q") return setAng(h.ang - 5);
+  if (k === "e" || k === "E") return setAng(h.ang + 5);
+  const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+  if (!m) return;
+  e.preventDefault();
+  h.u = clamp(h.u + m[0] * 0.02, 0.04, 0.96); h.v = clamp(h.v + m[1] * 0.02, 0.06, 0.94);
+});
+
+/* text in the arm view stays about 13 px whatever the zoom */
+const fontFit = new ResizeObserver(() => {
+  const s = Math.min(arm.clientWidth / 700, arm.clientHeight / 600) || 1;
+  arm.style.fontSize = (13 / s).toFixed(1) + "px";
+});
+fontFit.observe(arm);
+
+/* ---- start, keeping state across page reloads ---- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ ...st, hand: { ...st.hand }, fk: st.fk.slice(), tgt: st.tgt.slice() }));
+function start(saved) {
+  Object.assign(st, saved || {});
+  if (saved?.hand) st.hand = { ...st.hand, ...saved.hand };
+  syncFk(); syncIk(); syncHand(); setMode(st.mode);
+  qIK = ik([0.3, 0.3, 0.3], st.tgt, st.pitch * D, st.hold, 300);
+  runLine(true);
+  let last = performance.now();
+  const loop = (now) => { frame(Math.min(0.05, (now - last) / 1000)); last = now; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ One page for working through the SO-101 bench and the theory behind it: the benc
 
 Written with Claude from my bench notes and measurements.
 
+`fk-ik-hand-teleop.html` is a side view of the arm for comparing forward and inverse kinematics: turn the joints, drag a target for a damped least squares solver, or steer a simulated hand and switch between direct joint mapping and IK. It needs no server, so you can open the file directly.
+
 ## Open it
 
 ```sh

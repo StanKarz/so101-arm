@@ -9,13 +9,15 @@ before suggesting one. `LOG.md` gets one line per session.
 - Don't start teleop, recording, replay, calibration or a policy yourself. Give Stan the command to run.
 - The follower goes straight to the leader's pose on start. Ctrl-C cuts torque, so a raised arm drops.
 - 12 V goes to the follower and 5 V to the leader. 12 V burns the leader's motors.
-- `inspect_motors.py` and `camera_index.py` only read. `check_ids.py` and `find_mid_pose.py` turn
-  torque off. `set_motor_id.py` and `safe_calibrate.py` write to the motors.
+- `inspect_motors.py`, `restore_calibration.py` and `camera_index.py` only read. `check_ids.py` and
+  `find_mid_pose.py` turn torque off. `set_motor_id.py` and `safe_calibrate.py` write to the motors.
 
 ## Fixed until the 20 trials are done
 
 - The lerobot version, which has to match the one LeLab runs.
-- Calibration, once demos exist. Back up the current files before any recalibration.
+- Calibration, once demos exist. Back up the current files into `calibration-backups/` and commit
+  them before any recalibration. If the files are missing, run `restore_calibration.py` before
+  teleop, calibration or LeLab.
 - The camera names `wrist` and `front`, because the dataset keys come from them.
 
 ## Checks

@@ -50,8 +50,8 @@ Add `--robot.max_relative_target=2` to limit each joint to 2° per loop, about 1
 Clamp both arms first. Calibrating rewrites the motors' offsets and limits and sets the joint units a dataset is recorded in, so calibrate after any motor comes out, then leave it alone once demos exist.
 
 ```bash
-# Back up the current files
-D=../calibration-backups/$(date +%F) && mkdir -p $D
+# Back up the current files, then commit the folder
+D=calibration-backups/$(date +%F) && mkdir -p $D
 cp ~/.cache/huggingface/lerobot/calibration/robots/so_follower/follower.json \
    ~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/leader.json $D/
 
@@ -62,6 +62,13 @@ uv run python safe_calibrate.py --robot.type=so101_follower --robot.port=$FOLLOW
 # Leader: same again
 uv run python find_mid_pose.py $LEADER_PORT
 uv run python safe_calibrate.py --teleop.type=so101_leader --teleop.port=$LEADER_PORT --teleop.id=leader
+```
+
+If the files are lost, rebuild them from the motors before running teleop, calibration or LeLab. Without a file those start a new calibration, which overwrites what the motors hold. Then back them up as above.
+
+```bash
+uv run python restore_calibration.py follower $FOLLOWER_PORT
+uv run python restore_calibration.py leader $LEADER_PORT
 ```
 
 To roll back, copy a backup over the file in `~/.cache/huggingface/lerobot/calibration/`, start teleop, and press Enter when LeRobot offers to write the file to the motors.
